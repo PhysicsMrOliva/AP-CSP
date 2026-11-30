@@ -339,23 +339,33 @@ footer .btn{margin-top:10px}
     <div class="factors three">
       <div><b>Copper cables</b><p>Twisted pairs of copper wires send <strong>pulses of electricity</strong>. These <strong>Ethernet</strong> cables connect computers in labs and offices. They reuse the technology of old telephone wires.</p></div>
       <div><b>Fiber-optic cables</b><p>Thin glass fibers send <strong>pulses of light</strong>. They carry far more data than copper and cross oceans and cities.</p></div>
-      <div><b>Wireless</b><p>A wireless card turns bits into <strong>radio waves</strong>. A nearby wireless access point turns them back into bits and sends them on through cables.</p></div>
+      <div><b>Wireless</b><p>Devices turn bits into <strong>radio waves</strong>, picked up by a Wi-Fi access point, a cell tower or a satellite, which passes them on through cables.</p></div>
     </div>
     <div class="scroll-x"><table class="htable">
       <thead><tr><th>Type</th><th>Sends</th><th>Typical range</th><th>Typical top speed</th><th>Drawback</th></tr></thead>
       <tbody>
-        <tr><td>Wireless (Wi-Fi)</td><td>Radio waves</td><td>About 100 ft indoors</td><td>About 1 Gbps or more</td><td>Real speeds are much lower; walls and distance weaken it</td></tr>
+        <tr><td>Wi-Fi</td><td>Radio waves</td><td>About 100 ft indoors</td><td>About 1 Gbps or more</td><td>Real speeds are much lower; walls and distance weaken it</td></tr>
+        <tr><td>Cellular (4G, 5G)</td><td>Radio waves</td><td>A few miles from a tower; less for the fastest 5G</td><td>Tens to hundreds of Mbps</td><td>Weaker far from towers and inside buildings</td></tr>
+        <tr><td>Satellite</td><td>Radio waves</td><td>Almost anywhere with a clear view of the sky</td><td>About 100 Mbps for low-orbit service</td><td>Higher latency; storms and obstructions can interrupt it</td></tr>
         <tr><td>Copper (Ethernet)</td><td>Electricity</td><td>About 330 ft</td><td>1–10 Gbps</td><td>Picks up electrical interference</td></tr>
         <tr><td>Fiber-optic</td><td>Light</td><td>Many miles</td><td>Trillions of bits per second (Tbps) per cable</td><td>Expensive to install</td></tr>
       </tbody>
     </table></div>
     <p class="muted small">These numbers keep changing as engineers invent faster technology.</p>
+    <h3>Three kinds of wireless</h3>
+    <div class="factors three">
+      <div><b>Wi-Fi</b><p>Radio waves travel to an <strong>access point</strong> in the same building, which plugs into the building’s cables. Great for homes, schools and cafés.</p></div>
+      <div><b>Cellular</b><p>Radio waves travel to a <strong>cell tower</strong>, often miles away, which connects to the Internet through fiber. 4G and 5G networks keep phones and cars online on the move.</p></div>
+      <div><b>Satellite</b><p>Radio waves travel to a <strong>satellite</strong> in orbit, which relays them to a station on the ground. It works almost anywhere: rural areas, ships, planes and disaster zones.</p></div>
+    </div>
+    <p>Every kind of wireless turns into wires before long: access points plug into Ethernet, and cell towers and satellite ground stations connect to fiber.</p>
     <p>Your connection right now probably uses all three: Wi-Fi to the school’s access point, copper cables to the building’s network, and fiber to the rest of the world.</p>
     <h3>Pick the connection</h3>
     <p class="muted small">Choose the best technology for each job.</p>
     <div class="sortq" data-sort="pick"></div>
+    <div class="q" data-q="wl_sel"></div>
     <div class="q" data-q="vocab_mc"></div>
-    <div class="keyidea"><strong>Key idea</strong><p>The Internet is a network of networks. Its physical connections send bits as electricity (copper), light (fiber-optic) or radio waves (wireless), and each has trade-offs in speed, distance and cost.</p></div>
+    <div class="keyidea"><strong>Key idea</strong><p>The Internet is a network of networks. Its physical connections send bits as electricity (copper), light (fiber-optic) or radio waves (wireless: Wi-Fi, cellular and satellite), and each has trade-offs in speed, distance and cost.</p></div>
   </section>
 
   <!-- 2 -->
@@ -407,6 +417,7 @@ footer .btn{margin-top:10px}
       <div class="presets" id="latPresets"></div>
       <div class="readouts" id="latOut" style="padding-top:12px"></div>
     </div>
+    <p>Distance is why some satellite Internet feels slow to respond. <strong>Geostationary</strong> satellites orbit about 22,000 miles up. A request travels up and back down, and the reply does the same, about 88,000 miles in all, so the round trip takes at least half a second. Newer <strong>low-orbit</strong> satellites fly only a few hundred miles up, so their latency can be close to a cable connection’s.</p>
     <div class="q" data-q="rt_num"></div>
     <div class="q" data-q="bw_lat_mc"></div>
     <div class="q" data-q="speedtest"></div>
@@ -574,6 +585,13 @@ const Q={
       ['A laptop that moves from classroom to classroom','wifi','Wireless lets it connect wherever it goes.']],
     good:'All correct. Each technology fits a different job: wireless for moving devices, copper for short fixed links, fiber for long, busy ones.',
     bad:'For the rows in red, think about distance, how much data travels, and whether the device moves.'},
+  wl_sel:{sec:0,type:'selects',auto:true,prompt:'Which kind of wireless fits each situation best?',
+    items:[{label:'Texting from a hiking trail, miles from any building',options:['Wi-Fi','Cellular','Satellite'],answer:'Cellular'},
+      {label:'Streaming a lecture on a laptop in the school library',options:['Wi-Fi','Cellular','Satellite'],answer:'Wi-Fi'},
+      {label:'Getting online on a ship in the middle of the Pacific Ocean',options:['Wi-Fi','Cellular','Satellite'],answer:'Satellite'},
+      {label:'Checking a map in a car on the freeway',options:['Wi-Fi','Cellular','Satellite'],answer:'Cellular'},
+      {label:'Connecting a research station in Antarctica',options:['Wi-Fi','Cellular','Satellite'],answer:'Satellite'}],
+    explain:'Wi-Fi covers a building, cellular covers areas near towers, and satellite reaches places with no towers or cables at all.'},
   vocab_mc:{sec:0,type:'mc',auto:true,prompt:'Which is the best example of a computing network?',
     options:['A single laptop running a web browser','A group of laptops, phones and printers connected so they can send data to each other','A calculator','A spreadsheet program'],answer:1,
     explain:'A network is a group of interconnected computing devices that can send and receive data.'},
@@ -929,7 +947,7 @@ function updateProgress(){
 
 /* ---------- recap ---------- */
 const KEY_IDEAS=[
-  'The Internet is a network of networks. Physical connections send bits as electricity (copper), light (fiber-optic) or radio waves (wireless), with trade-offs in speed, distance and cost.',
+  'The Internet is a network of networks. Physical connections send bits as electricity (copper), light (fiber-optic) or radio waves (wireless: Wi-Fi, cellular and satellite), with trade-offs in speed, distance and cost.',
   'Bits travel one after another as a signal. Bit rate is bits sent per second; bandwidth is the maximum amount of data a connection can send in a fixed time. Latency is how long a message takes to arrive.',
   'Every device on the Internet has an IP address. IPv4 uses 32 bits (about 4.3 billion addresses) and is running out; IPv6 uses 128 bits. Addresses are hierarchical: network first, then device.',
   'Messages are split into packets with a header (source and destination IP) and data. Routers forward packets hop by hop along a path, using forwarding tables of address prefixes.',
