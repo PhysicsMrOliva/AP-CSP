@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How the Internet moves your data</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌐</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+
+:root{
+  color-scheme: light;
+  --paper:#F4F7FB; --paper-glass:rgba(244,247,251,.86); --surface:#FFFFFF; --chip:#EAF0F7;
+  --ink:#18233D; --ink-soft:#4A5878; --grid:#DCE5F0; --grid-faint:#E7EDF5; --rule:#C3CFDF;
+  --analog:#C98200; --sample:#E0473A; --quant:#6A3FB5; --quant-tint:#EFE8FB;
+  --ok:#1F7A4D; --ok-tint:#E3F4EA; --bad:#B42318; --bad-tint:#FCE9E7; --focus:#2F6FEB;
+  --font-body:"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display:"Bricolage Grotesque", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --paper:#0E1524; --paper-glass:rgba(14,21,36,.86); --surface:#162036; --chip:#1D2942;
+    --ink:#E7ECF5; --ink-soft:#A7B3C9; --grid:#26355290; --grid-faint:#131C2E; --rule:#33456A;
+    --analog:#F2B33D; --sample:#FF6B5E; --quant:#B08CFF; --quant-tint:#2A2346;
+    --ok:#4CC38A; --ok-tint:#173326; --bad:#FF7A6E; --bad-tint:#3A1C1C; --focus:#7AA7FF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --paper:#0E1524; --paper-glass:rgba(14,21,36,.86); --surface:#162036; --chip:#1D2942;
+  --ink:#E7ECF5; --ink-soft:#A7B3C9; --grid:#26355290; --grid-faint:#131C2E; --rule:#33456A;
+  --analog:#F2B33D; --sample:#FF6B5E; --quant:#B08CFF; --quant-tint:#2A2346;
+  --ok:#4CC38A; --ok-tint:#173326; --bad:#FF7A6E; --bad-tint:#3A1C1C; --focus:#7AA7FF;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 72px); -webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font:17px/1.62 var(--font-body);
+  background-image:linear-gradient(var(--grid-faint) 1px,transparent 1px),linear-gradient(90deg,var(--grid-faint) 1px,transparent 1px);
+  background-size:24px 24px;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+img,canvas{max-width:100%}
+
+/* progress bar */
+.progress{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--paper-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.progress .in{max-width:820px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:8px;overflow-x:auto}
+.progress .who{font-weight:700;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:.95rem}
+.progress a{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--rule);color:var(--ink-soft);text-decoration:none;font:700 .85rem var(--font-mono);background:var(--surface)}
+.progress a.done{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.progress a.recap-link{width:auto;border-radius:16px;padding:0 12px;font-family:var(--font-body)}
+
+/* hero */
+.hero{max-width:1040px;margin:0 auto;padding:36px 20px 8px}
+.hero-text{max-width:720px;margin:0 auto}
+#recap:empty{display:none}
+.home-link{display:inline-block;margin-bottom:8px;color:var(--ink-soft);font-weight:700;font-size:.95rem}
+.hero canvas{display:block;width:100%;height:220px}
+.hero h1{font:800 clamp(2.6rem,8vw,4.8rem)/1 var(--font-display);letter-spacing:-.025em;margin:18px 0 14px;max-width:12ch}
+.hero .lede{font-size:1.15rem;max-width:58ch;color:var(--ink-soft);margin:0}
+
+main{max-width:760px;margin:0 auto;padding:0 20px 80px}
+.idcard{margin:32px 0 0;background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;display:grid;grid-template-columns:2fr 1fr;gap:14px 16px}
+.idcard p{grid-column:1/-1;margin:0;color:var(--ink-soft);font-size:.95rem}
+label.field{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:.95rem}
+input[type=text],input[type=number],select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--rule);border-radius:8px;padding:9px 11px;width:100%}
+textarea{min-height:96px;resize:vertical;line-height:1.5}
+@media (max-width:560px){.idcard{grid-template-columns:1fr}}
+
+/* sections */
+section.step{margin:84px 0 0}
+.step-head{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+.step-no{font:800 3.2rem/1 var(--font-display);color:var(--analog);min-width:1.1ch}
+h2{font:800 clamp(1.7rem,4.6vw,2.2rem)/1.1 var(--font-display);letter-spacing:-.015em;margin:0}
+h3{font:600 1.3rem/1.2 var(--font-display);margin:40px 0 8px}
+p{margin:12px 0;max-width:68ch}
+.muted{color:var(--ink-soft)}
+.small{font-size:.92rem}
+code,.mono{font-family:var(--font-mono);font-size:.92em}
+
+.keyidea{background:var(--chip);border-radius:10px;padding:14px 18px;margin:26px 0 0}
+.keyidea strong{display:block;font-family:var(--font-display);font-size:1.05rem;margin-bottom:2px}
+.keyidea p{margin:4px 0}
+
+/* lab */
+.lab{background:var(--surface);border:1px solid var(--rule);border-radius:12px;overflow:hidden;margin:20px 0}
+.lab canvas{display:block;width:100%;height:270px}
+.lab canvas.short{height:190px}
+@media (max-width:560px){.lab canvas{height:230px}}
+.controls{border-top:1px solid var(--rule);padding:14px 16px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+.controls label{display:flex;align-items:center;gap:10px;font-weight:700;font-size:.95rem}
+.controls input[type=range]{accent-color:var(--quant);width:180px}
+.controls .val{font-family:var(--font-mono);font-weight:700;min-width:5ch}
+.readouts{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px}
+.chip{font-family:var(--font-mono);font-size:.82rem;background:var(--chip);border-radius:6px;padding:4px 9px}
+.chip.ok{background:var(--ok-tint);color:var(--ok)}
+.chip.bad{background:var(--bad-tint);color:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 16px 0;font-size:.88rem;color:var(--ink-soft)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:0;border-top:3px solid;display:inline-block}
+.sw.dot{width:10px;height:10px;border:none;border-radius:50%}
+.sw.dash{border-top-style:dashed}
+
+/* buttons */
+button{font:inherit;cursor:pointer}
+.btn{background:var(--ink);color:var(--paper);border:none;border-radius:8px;padding:9px 16px;font-weight:700}
+.btn.secondary{background:transparent;color:var(--ink);border:1.5px solid var(--rule)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.big{padding:13px 22px;font-size:1.05rem}
+
+/* questions */
+.q{margin:26px 0;border-left:3px solid var(--quant);padding:2px 0 2px 16px}
+.q .prompt{font-weight:700;margin:0 0 10px}
+.opts{display:grid;gap:7px}
+.opt{display:block;width:100%;text-align:left;background:var(--surface);color:var(--ink);border:1.5px solid var(--rule);border-radius:8px;padding:10px 13px;line-height:1.45}
+.opt[aria-pressed=true]{border-color:var(--quant);background:var(--quant-tint)}
+.opt.right{border-color:var(--ok);background:var(--ok-tint)}
+.opt:disabled{cursor:default}
+.qrow{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+.fb{font-size:.95rem;flex:1 1 260px}
+.fb.ok{color:var(--ok)} .fb.no{color:var(--bad)}
+.numwrap{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.numwrap input{max-width:200px;font-family:var(--font-mono)}
+.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.levels .cell{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:10px}
+.levels .cell b{font-family:var(--font-mono);display:block;margin-bottom:6px}
+.levels input{font-family:var(--font-mono)}
+@media (max-width:560px){.levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* sort */
+.sort{display:grid;gap:6px}
+.sort .row{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--rule);border-radius:8px;padding:8px 10px}
+.sort .row .t{flex:1}
+.sort .row.ok{border-color:var(--ok)} .sort .row.no{border-color:var(--bad)}
+.seg{display:flex;border:1.5px solid var(--rule);border-radius:7px;overflow:hidden;flex:none}
+.seg button{background:transparent;border:none;color:var(--ink);padding:6px 11px;font-size:.9rem;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+
+/* encode */
+.enc{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:14px 16px;border-top:1px solid var(--rule)}
+.enc label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--ink-soft);text-align:center}
+.enc input{text-align:center;font-family:var(--font-mono);font-weight:700;padding:8px 2px}
+.enc input.ok{border-color:var(--ok);background:var(--ok-tint)} .enc input.no{border-color:var(--bad);background:var(--bad-tint)}
+@media (max-width:560px){.enc{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bitstream{font-family:var(--font-mono);font-size:1.15rem;word-break:break-all;background:var(--chip);border-radius:8px;padding:12px 14px;margin:12px 0 0}
+.bitstream .grp:nth-child(odd){color:var(--quant)}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:16px}
+@media (max-width:640px){.calc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.calc-out{padding:0 16px 16px}
+.calc-out .big{font:700 1.6rem/1.2 var(--font-mono)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px 0}
+
+/* recap */
+.status{margin:12px 0 0;font-weight:700;min-height:1.5em}
+.checklist{list-style:none;padding:0;margin:16px 0;display:grid;gap:6px}
+.checklist li{display:flex;gap:10px;align-items:center}
+.checklist .mark{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:700;border:1.5px solid var(--rule);flex:none}
+.checklist li.done .mark{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+#recap{background:#fff;color:#18233D;border:1px solid var(--rule);border-radius:12px;padding:28px 30px;margin-top:24px;font-size:.95rem}
+#recap h4{font:800 1.5rem/1.15 var(--font-display);margin:0 0 4px}
+#recap h5{font:700 1.1rem var(--font-display);margin:24px 0 6px;border-bottom:1px solid #C3CFDF;padding-bottom:4px}
+#recap .qa{margin:10px 0}
+#recap .qa .p{font-weight:700}
+#recap .qa .a{white-space:pre-wrap;margin-left:12px}
+#recap .qa .r{margin-left:12px;font-size:.88rem;color:#4A5878}
+#recap img{display:block;width:100%;max-width:560px;border:1px solid #DCE5F0;border-radius:6px;margin:8px 0 2px}
+#recap .cap{font-size:.85rem;color:#4A5878}
+#recap ul{margin:6px 0;padding-left:20px}
+footer{max-width:760px;margin:0 auto;padding:30px 20px 60px;color:var(--ink-soft);font-size:.9rem;border-top:1px solid var(--rule)}
+footer .btn{margin-top:10px}
+
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+@media print{
+  @page{margin:.6in}
+  body{background:#fff!important}
+  body::before{display:none}
+  body *{visibility:hidden}
+  #recap,#recap *{visibility:visible}
+  #recap{position:absolute;left:0;top:0;width:100%;border:none;padding:0;margin:0}
+  #recap h5{break-after:avoid}
+  #recap .qa,#recap img{break-inside:avoid}
+}
+
+/* copyright lesson additions */
+.panel-title{font-weight:700;font-size:.9rem;color:var(--ink-soft);margin:0 0 8px}
+.home-link{display:inline-block;margin-bottom:8px;color:var(--ink-soft);font-weight:700;font-size:.95rem}
+.remind{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+@media (max-width:560px){.remind{grid-template-columns:1fr}}
+.remind>div{background:var(--surface);border:1px solid var(--rule);border-top:4px solid var(--ok);border-radius:10px;padding:12px 16px}
+.remind>div+div{border-top-color:var(--analog)}
+.remind strong{font-family:var(--font-display);font-size:1.15rem}
+.remind p{margin:4px 0}
+.sel-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;max-width:720px}
+.sel-grid select{max-width:100%}
+.sel-grid select.ok{border-color:var(--ok);background:var(--ok-tint)}
+.sel-grid select.no{border-color:var(--bad);background:var(--bad-tint)}
+.sel-grid .lbl{font-size:.95rem}
+@media (max-width:560px){.sel-grid{grid-template-columns:1fr}.sel-grid .lbl{margin-top:6px;font-weight:700}}
+.spectrum{max-width:1040px;margin:18px auto 0;padding:0 20px}
+.spec-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.badge{font:800 clamp(.95rem,2.6vw,1.45rem)/1 var(--font-display);padding:12px 16px;border-radius:999px;border:2px solid var(--ink);background:var(--surface);color:var(--ink);white-space:nowrap}
+.badge.b-c{background:var(--ink);color:var(--paper)}
+.badge.b-pd{background:var(--quant);border-color:var(--quant);color:#fff}
+.spec-bar{height:10px;border-radius:5px;margin:16px 0 8px;background:linear-gradient(90deg,var(--ink),var(--analog),var(--quant))}
+.spec-labels{display:flex;justify-content:space-between;gap:8px;font-size:.88rem;color:var(--ink-soft);font-weight:700}
+.factors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.factors.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.factors,.factors.three{grid-template-columns:1fr}}
+.factors>div{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px 16px}
+.factors b{font-family:var(--font-display);font-size:1.05rem}
+.factors p{margin:4px 0 0;font-size:.95rem}
+.timeline{display:grid;gap:12px;margin:14px 0;border-left:3px solid var(--analog);padding-left:16px}
+.timeline>div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:baseline}
+.timeline .yr{font:800 1.15rem var(--font-display);color:var(--analog)}
+.timeline p{margin:0}
+.ccq{padding:16px;display:grid;gap:10px;justify-items:start}
+.ccq .seg{flex-wrap:wrap;max-width:100%}
+.ccout{border-top:1px solid var(--rule);padding:16px}
+.ccout p{margin:4px 0}
+.ccbadge{display:inline-block;font:800 1.6rem/1 var(--font-display);background:var(--ink);color:var(--paper);border-radius:999px;padding:10px 20px;margin:0 0 8px!important}
+.tasl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}
+@media (max-width:560px){.tasl{grid-template-columns:1fr}}
+.attr{font-size:1.05rem;background:var(--chip);border-radius:8px;padding:10px 12px;margin:0}
+.sort .why:not([hidden]){display:block;font-size:.88rem;color:var(--ink-soft);margin-top:4px}
+/* internet lesson additions */
+.hero canvas{height:280px}
+.scroll-x{overflow-x:auto}
+.htable{border-collapse:collapse;width:100%;font-size:.93rem;margin:12px 0}
+.htable th{text-align:left;font-size:.82rem;color:var(--ink-soft);border-bottom:2px solid var(--rule);padding:6px 8px}
+.htable td{padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+.small-note{font-size:.88rem;color:var(--ink-soft);margin:8px 0 0}
+.vocab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+@media (max-width:560px){.vocab{grid-template-columns:1fr}}
+.vocab>div{background:var(--chip);border-radius:10px;padding:10px 14px}
+.vocab b{font-family:var(--font-display);font-size:1.05rem}
+.vocab p{margin:2px 0 0;font-size:.95rem}
+.row-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+@media (max-width:560px){.row-stats{grid-template-columns:1fr}}
+.row-stats>div{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.row-stats .mono{color:var(--quant);font-weight:700}
+.row-stats b{font:800 1.7rem/1.1 var(--font-display)}
+.row-stats span:last-child{font-size:.9rem;color:var(--ink-soft)}
+.iphier{display:flex;flex-wrap:wrap;gap:0;margin:14px 0;border-radius:10px;overflow:hidden;border:1px solid var(--rule)}
+.iphier>div{flex:1 1 150px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;background:var(--surface)}
+.iphier>div:nth-child(1){background:var(--quant-tint)}
+.iphier>div:nth-child(2){background:var(--chip)}
+.iphier .mono{font-size:1.4rem;font-weight:700}
+.iphier b{font-size:.9rem;color:var(--ink-soft)}
+.octets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.oct{border-radius:8px;padding:8px 6px;text-align:center;display:flex;flex-direction:column;gap:2px;border:2px solid var(--rule)}
+.oct b{font-size:1.25rem}
+.oct span{font-size:.78rem;color:var(--ink-soft);word-break:break-all}
+.oct.net{background:var(--quant-tint);border-color:var(--quant)}
+.oct.host{background:var(--surface)}
+.keynet{background:var(--quant-tint);border:1px solid var(--quant);border-radius:4px;padding:0 6px;font-weight:700}
+.keyhost{background:var(--surface);border:1px solid var(--rule);border-radius:4px;padding:0 6px;font-weight:700}
+.packet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);border-radius:10px;overflow:hidden;border:2px solid var(--ink);margin:14px 0;max-width:640px}
+@media (max-width:560px){.packet{grid-template-columns:1fr}}
+.packet>div{padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+.packet .ph{background:var(--quant-tint)}
+.packet .pd{background:var(--surface)}
+.packet b{font-family:var(--font-display);font-size:1.05rem}
+.packet .ph span{font-family:var(--font-mono);font-size:.82rem}
+#netsvg{display:block;width:100%;height:auto;max-width:680px;margin:0 auto}
+#netsvg .lnk{cursor:pointer;outline:none}
+#netsvg .lnk .hit{stroke:transparent;stroke-width:22}
+#netsvg .lnk .vis{stroke:var(--ink-soft);stroke-width:4;stroke-linecap:round}
+#netsvg .lnk:focus-visible .vis{stroke:var(--focus);stroke-width:6}
+#netsvg .lnk .cutx{fill:var(--bad);font:700 20px var(--font-body);text-anchor:middle;opacity:0}
+#netsvg .lnk.cut .vis{stroke:var(--bad);stroke-dasharray:6 8;opacity:.6}
+#netsvg .lnk.cut .cutx{opacity:1}
+#netsvg .route{fill:none;stroke:var(--quant);stroke-width:10;stroke-linecap:round;stroke-linejoin:round;opacity:.35;pointer-events:none}
+#netsvg .pkt{fill:var(--analog);stroke:var(--ink);stroke-width:1.5;pointer-events:none}
+#netsvg .node circle{fill:var(--surface);stroke:var(--ink);stroke-width:3}
+#netsvg .node.end circle{fill:var(--quant);stroke:var(--quant)}
+#netsvg .node text{fill:var(--ink);font:700 14px var(--font-body);text-anchor:middle;pointer-events:none}
+#arpa{display:block;width:100%;height:auto;max-width:520px;margin:0 auto}
+#arpa .alink{stroke:var(--ink-soft);stroke-width:4}
+#arpa .anode{fill:var(--quant-tint);stroke:var(--quant);stroke-width:3}
+#arpa .alabel{fill:var(--ink);font:700 15px var(--font-body);text-anchor:middle}
+@media (max-width:560px){.sort .row{flex-wrap:wrap}.sort .row .seg{margin-left:auto}}
+#ip p .mono{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+
+<nav class="progress" aria-label="Lesson progress">
+  <div class="in">
+    <span class="who" id="who">Internet fundamentals</span>
+    <a href="#wires" data-sec="0" aria-label="1: Physical connections">1</a>
+    <a href="#speed" data-sec="1" aria-label="2: Bit rate, bandwidth and latency">2</a>
+    <a href="#ip" data-sec="2" aria-label="3: IP addresses">3</a>
+    <a href="#routing" data-sec="3" aria-label="4: Packets and routing">4</a>
+    <a href="#fault" data-sec="4" aria-label="5: Redundancy and fault tolerance">5</a>
+    <a href="#check" data-sec="5" aria-label="6: Check your understanding">6</a>
+    <a href="#recap-section" class="recap-link">Recap</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-text"><a class="home-link" href="../">AP CSP class home</a></div>
+  <canvas id="hero" aria-label="A network of routers with packets hopping from one router to the next"></canvas>
+  <div class="hero-text">
+    <h1>How the Internet moves your data</h1>
+    <p class="lede">Every message you send, from a text to a video call, is broken into packets of bits that hop from router to router until they arrive. In this lesson you’ll follow those bits through wires, light and air, find out what an IP address means, and break a network on purpose to see how it survives.</p>
+  </div>
+</header>
+
+<main>
+  <div class="idcard">
+    <label class="field">Your name<input type="text" id="name" autocomplete="name" placeholder="First and last name"></label>
+    <label class="field">Class period<input type="text" id="period" placeholder="e.g. 3"></label>
+    <p>Your work saves in this browser as you go. At the end you’ll download a PDF recap of everything you did and upload it to Canvas.</p>
+  </div>
+
+  <!-- 1 -->
+  <section class="step" id="wires">
+    <div class="step-head"><span class="step-no">1</span><h2>Physical connections</h2></div>
+    <p>First, some vocabulary you’ll see on the AP exam:</p>
+    <div class="vocab">
+      <div><b>Computing device</b><p>A physical thing that can run a program: a phone, a laptop, a router, a server.</p></div>
+      <div><b>Computing system</b><p>A group of computing devices and programs working together for a common purpose.</p></div>
+      <div><b>Computing network</b><p>A group of interconnected computing devices that can send and receive data.</p></div>
+      <div><b>The Internet</b><p>A network of networks: billions of devices around the world connected by common, open rules called <strong>protocols</strong>.</p></div>
+    </div>
+    <p>But what does each connection actually look like? Data travels in one of three ways.</p>
+    <div class="factors three">
+      <div><b>Copper cables</b><p>Twisted pairs of copper wires send <strong>pulses of electricity</strong>. These <strong>Ethernet</strong> cables connect computers in labs and offices. They reuse the technology of old telephone wires.</p></div>
+      <div><b>Fiber-optic cables</b><p>Thin glass fibers send <strong>pulses of light</strong>. They carry far more data than copper and cross oceans and cities.</p></div>
+      <div><b>Wireless</b><p>A wireless card turns bits into <strong>radio waves</strong>. A nearby wireless access point turns them back into bits and sends them on through cables.</p></div>
+    </div>
+    <div class="scroll-x"><table class="htable">
+      <thead><tr><th>Type</th><th>Sends</th><th>Typical range</th><th>Typical top speed</th><th>Drawback</th></tr></thead>
+      <tbody>
+        <tr><td>Wireless (Wi-Fi)</td><td>Radio waves</td><td>About 100 ft indoors</td><td>About 1 Gbps or more</td><td>Real speeds are much lower; walls and distance weaken it</td></tr>
+        <tr><td>Copper (Ethernet)</td><td>Electricity</td><td>About 330 ft</td><td>1–10 Gbps</td><td>Picks up electrical interference</td></tr>
+        <tr><td>Fiber-optic</td><td>Light</td><td>Many miles</td><td>Trillions of bits per second (Tbps) per cable</td><td>Expensive to install</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted small">These numbers keep changing as engineers invent faster technology.</p>
+    <p>Your connection right now probably uses all three: Wi-Fi to the school’s access point, copper cables to the building’s network, and fiber to the rest of the world.</p>
+    <h3>Pick the connection</h3>
+    <p class="muted small">Choose the best technology for each job.</p>
+    <div class="sortq" data-sort="pick"></div>
+    <div class="q" data-q="vocab_mc"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>The Internet is a network of networks. Its physical connections send bits as electricity (copper), light (fiber-optic) or radio waves (wireless), and each has trade-offs in speed, distance and cost.</p></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="step" id="speed">
+    <div class="step-head"><span class="step-no">2</span><h2>Bit rate, bandwidth and latency</h2></div>
+    <p>Inside a computer, the number 5 (<span class="mono">101</span>) can travel on three wires at once. Between computers there may be only one wire, so the bits go <strong>one after another</strong>: on, off, on. As long as both computers agree how long each bit lasts, the receiver can turn the signal back into bits. Turning bits into a signal over time is called <strong>line coding</strong>.</p>
+    <div class="lab">
+      <div class="controls">
+        <label for="lcText">Text to send <input type="text" id="lcText" maxlength="3" style="width:110px;font-family:var(--font-mono)"></label>
+        <label>Cable
+          <span class="seg" role="group" aria-label="Cable type" id="lcMedium"><button type="button" data-v="copper">Copper</button><button type="button" data-v="fiber">Fiber</button></span></label>
+        <button class="btn" type="button" id="lcSend">Send it</button>
+      </div>
+      <canvas id="cvLine" class="short" aria-label="The bits of the text drawn as a signal over time"></canvas>
+      <div class="readouts" id="lcOut"></div>
+    </div>
+    <h3>Bit rate and bandwidth</h3>
+    <p>The <strong>bit rate</strong> is how many bits are sent each second, measured in bits per second (bps). The first Internet connections sent just 75 bps; today we talk in megabits (Mbps) and gigabits (Gbps).</p>
+    <div class="scroll-x"><table class="htable" style="max-width:520px">
+      <thead><tr><th>Unit</th><th>Bits</th></tr></thead>
+      <tbody>
+        <tr><td>kilobit (Kb)</td><td>1,000: one thousand</td></tr>
+        <tr><td>megabit (Mb)</td><td>1,000,000: one million</td></tr>
+        <tr><td>gigabit (Gb)</td><td>1,000,000,000: one billion</td></tr>
+        <tr><td>terabit (Tb)</td><td>one trillion</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>Bandwidth</strong> is the <em>maximum</em> amount of data a connection can send in a fixed amount of time, usually measured in bits per second. A 100 Mbps connection can’t move more than 100 million bits each second. The bar for “broadband” keeps rising: in 2024 the U.S. government set it at 100 Mbps download and 20 Mbps upload.</p>
+    <p>Watch out: file sizes are measured in <strong>bytes</strong> (B), but bandwidth is in <strong>bits</strong> (b). One byte is 8 bits.</p>
+    <div class="lab">
+      <div class="calc" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <label class="field">File size (MB)<input type="number" id="dlSize" min="0" step="any"></label>
+        <label class="field">Bandwidth (Mbps)<input type="number" id="dlBw" min="0" step="any"></label>
+      </div>
+      <div class="presets" id="dlPresets" style="padding-top:0">
+        <button class="btn secondary" type="button" data-s="4" >Song (4 MB)</button>
+        <button class="btn secondary" type="button" data-s="1500">Movie (1.5 GB)</button>
+        <button class="btn secondary" type="button" data-s="60000">Video game (60 GB)</button>
+      </div>
+      <div class="calc-out" style="padding-top:12px"><div class="big" id="dlOut"></div><div class="muted small" id="dlOut2"></div></div>
+    </div>
+    <div class="q" data-q="kbps_num"></div>
+    <div class="q" data-q="dl_num"></div>
+
+    <h3>Latency</h3>
+    <p><strong>Latency</strong> is how long a message takes to arrive, measured in milliseconds (ms). We usually measure the <strong>round trip</strong>: the time for your request to reach a server plus the time for its reply to come back. Latency depends on the type of connection, the distance, and <strong>congestion</strong>, when packets have to wait in line.</p>
+    <p>Nothing travels faster than light, about one foot per nanosecond, so distance sets a minimum latency. Pick a trip:</p>
+    <div class="lab">
+      <div class="presets" id="latPresets"></div>
+      <div class="readouts" id="latOut" style="padding-top:12px"></div>
+    </div>
+    <div class="q" data-q="rt_num"></div>
+    <div class="q" data-q="bw_lat_mc"></div>
+    <div class="q" data-q="speedtest"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>Bits travel one after another as a signal. Bit rate is how many bits per second are sent, and bandwidth is the maximum a connection can handle. Latency is how long a message takes to arrive; distance, connection type and congestion all affect it.</p></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="step" id="ip">
+    <div class="step-head"><span class="step-no">3</span><h2>IP addresses</h2></div>
+    <p>Homes need mailing addresses to receive mail; devices need <strong>IP addresses</strong> to receive messages. The <strong>Internet Protocol (IP)</strong> says every message must include the address of the device it’s going to and the address of the device that sent it, so the receiver can reply.</p>
+    <h3>IPv4</h3>
+    <p>An IPv4 address is four numbers from 0 to 255, like <span class="mono">203.0.113.42</span>. Each number is stored in 8 bits, so each is called an <strong>octet</strong>. Try one:</p>
+    <div class="lab">
+      <div class="controls">
+        <label for="ipIn">IPv4 address <input type="text" id="ipIn" spellcheck="false" style="width:200px;font-family:var(--font-mono)"></label>
+        <label for="ipNet">Network part <select id="ipNet" style="width:auto"><option value="1">first octet</option><option value="2">first 2 octets</option><option value="3">first 3 octets</option></select></label>
+      </div>
+      <div id="ipOut" style="padding:0 16px 16px"></div>
+    </div>
+    <div class="q" data-q="ip_valid"></div>
+    <p>32 bits give 2<sup>32</sup> = <strong>4,294,967,296</strong> possible IPv4 addresses. That sounded like plenty when IP was invented, but there are now far more Internet-connected devices than people on Earth, and the addresses are running out.</p>
+    <h3>IPv6</h3>
+    <p>The newer <strong>IPv6</strong> uses 128-bit addresses written as eight groups of four hexadecimal digits, like <span class="mono">2001:0db8:0000:0042:0000:8a2e:0370:7334</span>. Each hex digit is 4 bits, so that’s 8 × 4 × 4 = 128 bits.</p>
+    <div class="row-stats">
+      <div><span class="mono">2<sup>32</sup></span><b>4.3 billion</b><span>IPv4 addresses</span></div>
+      <div><span class="mono">2<sup>128</sup></span><b>340 undecillion</b><span>IPv6 addresses: 340 followed by 36 digits</span></div>
+    </div>
+    <div class="q" data-q="v6_mc"></div>
+    <h3>Dynamic and static addresses</h3>
+    <p>Your phone’s IP address may change tomorrow. Each Internet service provider (ISP) has a range of addresses and hands one out whenever a device joins: a <strong>dynamic</strong> address. Switch to a different Wi-Fi network and you’ll get a different one. Servers, like the ones that run a search engine, usually keep a <strong>static</strong> address so other computers can always find them.</p>
+    <h3>Addresses have a hierarchy</h3>
+    <p>A phone number like +1 (415) 555-0123 has a country code, then an area code, then a local number. IP addresses work the same way: the first bits identify a <strong>network</strong>, and the last bits identify a <strong>device</strong> on that network. Big networks can be split into smaller <strong>subnets</strong>:</p>
+    <div class="iphier">
+      <div><span class="mono">198.51</span><b>School district network</b></div>
+      <div><span class="mono">.100</span><b>High school subnet</b></div>
+      <div><span class="mono">.37</span><b>A computer in the library</b></div>
+    </div>
+    <p>This hierarchy makes routing faster: a router far away only needs to know how to reach the district’s network, not every computer in it.</p>
+    <div class="q" data-q="hier_mc"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>Every device on the Internet has an IP address. IPv4 addresses are 32 bits (about 4.3 billion addresses), which is running out; IPv6 addresses are 128 bits. Addresses are hierarchical: the first part identifies a network and the last part a device in it.</p></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="step" id="routing">
+    <div class="step-head"><span class="step-no">4</span><h2>Packets and routing</h2></div>
+    <p>A message might be a tiny check-in or a whole web page, but connections can only send so much at once. So the Internet Protocol splits each message into small <strong>packets</strong>. Each packet has two parts:</p>
+    <div class="packet">
+      <div class="ph"><b>Header</b><span>Source IP 203.0.113.42</span><span>Destination IP 198.51.100.37</span><span>…plus other fields that help route it</span></div>
+      <div class="pd"><b>Data</b><span>The actual content: part of a message, a photo or a web page</span></div>
+    </div>
+    <p>A packet is like a letter in the mail: the header is the envelope the post office reads, and the data is the letter only the recipient opens.</p>
+    <h3>Hop by hop</h3>
+    <p>A <strong>path</strong> is the sequence of directly connected devices from sender to receiver, and <strong>routing</strong> is the process of finding one. Your device sends each packet to the nearest <strong>router</strong>. Each router reads the destination IP address and forwards the packet to another router closer to the destination, until a router can deliver it directly.</p>
+    <p>How does a router choose? It looks in its <strong>forwarding table</strong>. The table doesn’t list all 4 billion addresses; it lists address <strong>prefixes</strong>, thanks to the hierarchy. The router uses the <strong>most specific</strong> row that matches.</p>
+    <div class="scroll-x"><table class="htable" style="max-width:420px">
+      <thead><tr><th>IP address starts with</th><th>Send along</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">91.112</td><td>Path 1</td></tr>
+        <tr><td class="mono">91.198</td><td>Path 2</td></tr>
+        <tr><td class="mono">91.198.174</td><td>Path 3</td></tr>
+        <tr><td class="mono">192.92</td><td>Path 4</td></tr>
+        <tr><td>Anything else</td><td>Path 5</td></tr>
+      </tbody>
+    </table></div>
+    <div class="q" data-q="fwd"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>Messages travel as packets, each with a header (source and destination IP addresses) and data. Routers forward packets hop by hop along a path, using forwarding tables of address prefixes to choose the next hop.</p></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="step" id="fault">
+    <div class="step-head"><span class="step-no">5</span><h2>Redundancy and fault tolerance</h2></div>
+    <p>What happens if a cable is cut or a router breaks? If there’s another path, packets simply go around it. Having more than one path is called <strong>redundancy</strong>. A system that keeps working when parts of it fail is <strong>fault tolerant</strong>.</p>
+    <p><strong>Try it:</strong> click any link to cut it, then click again to repair it. The packet always takes the shortest path that’s still available.</p>
+    <div class="lab">
+      <div class="controls">
+        <label for="rtFrom">From <select id="rtFrom" style="width:auto"></select></label>
+        <label for="rtTo">To <select id="rtTo" style="width:auto"></select></label>
+        <button class="btn" type="button" id="rtSend">Send a packet</button>
+        <button class="btn secondary" type="button" id="rtReset">Repair all links</button>
+      </div>
+      <div style="padding:0 16px"><svg id="netsvg" viewBox="0 0 640 380" role="img" aria-label="Network of seven routers. Click a link to cut or repair it."></svg></div>
+      <div class="readouts" id="rtOut"></div>
+    </div>
+    <div class="q" data-q="cut_num"></div>
+    <div class="q" data-q="spof_mc"></div>
+    <h3>The first network</h3>
+    <p>The ARPANET, the network that grew into the Internet, started in 1969 with four computers:</p>
+    <div class="lab" style="padding:12px 16px"><svg id="arpa" viewBox="0 0 520 240" role="img" aria-label="ARPANET in 1969: UCSB connects to SRI and UCLA, SRI connects to UCLA and Utah"></svg></div>
+    <div class="q" data-q="arpa_num"></div>
+    <div class="q" data-q="arpa_mc"></div>
+    <h3>When cables break</h3>
+    <p>Undersea cables are damaged about 150 to 200 times a year, by ship anchors, fishing nets and earthquakes. Usually nobody notices, because there’s redundancy: many cables cross the Atlantic, and repair ships fix them. Places with only one cable have a <strong>single point of failure</strong>: one part that brings down the whole system when it breaks.</p>
+    <div class="timeline">
+      <div><span class="yr">2011</span><p>A woman digging for scrap metal in the country of Georgia damaged a buried cable with her shovel. Most of neighboring Armenia lost Internet access for hours.</p></div>
+      <div><span class="yr">2019</span><p>A ship’s anchor cut the only undersea cable to the Pacific island nation of Tonga. Tonga was mostly offline for about 11 days, relying on slow satellite links.</p></div>
+    </div>
+    <p>Why not add redundancy everywhere? It’s expensive: a single high-speed fiber cable across the Pacific can cost around $300 million. When a backup is too costly, a system can at least <strong>degrade gracefully</strong>, like Tonga switching to slower satellite Internet instead of none at all.</p>
+    <div class="q" data-q="fault_fr"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>Redundancy means having extra paths. It makes the Internet fault tolerant: when a connection fails, packets are routed around it. A single point of failure can bring down a whole system, but redundancy costs money, so engineers add it where it matters most.</p></div>
+  </section>
+
+  <!-- 6 -->
+  <section class="step" id="check">
+    <div class="step-head"><span class="step-no">6</span><h2>Check your understanding</h2></div>
+    <p>These are written in the style of AP CSP exam questions.</p>
+    <div class="q" data-q="ap1"></div>
+    <div class="q" data-q="ap2"></div>
+    <div class="q" data-q="ap3"></div>
+    <div class="q" data-q="ap4"></div>
+    <div class="q" data-q="ap5"></div>
+    <h3>Reflect</h3>
+    <div class="q" data-q="refl"></div>
+  </section>
+
+  <!-- recap -->
+  <section class="step" id="recap-section">
+    <div class="step-head"><span class="step-no">✓</span><h2>Recap and submit</h2></div>
+    <p>Finish every section, then download your PDF and upload it to the Canvas assignment. The PDF includes your answers and the key ideas from each step, so it doubles as your study notes.</p>
+    <ul class="checklist" id="checklist"></ul>
+    <p id="scoreLine" class="muted"></p>
+    <div class="qrow">
+      <button class="btn big" type="button" id="dlPdf">Download PDF</button>
+      <button class="btn secondary big" type="button" id="printPdf">Print or save as PDF</button>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div id="recap" aria-label="Preview of your recap"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Adapted from Khan Academy’s AP CSP articles on the Internet (CSN-1).</p>
+  <p><a href="../" style="color:inherit">Back to AP CSP class home</a></p>
+  <button class="btn secondary" type="button" id="reset">Erase my answers and start over</button>
+</footer>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- state ---------- */
+const STORE='internet-lesson-v1';
+const DEF_SET=()=>({lcText:'Hi',lcMedium:'copper',dlSize:'4',dlBw:'100',lat:0,ip:'203.0.113.42',ipNet:'2',from:'OAK',to:'NYC',cut:[]});
+let S={name:'',period:'',ans:{},set:DEF_SET()};
+try{
+  const raw=localStorage.getItem(STORE);
+  if(raw){const o=JSON.parse(raw); S.name=o.name||''; S.period=o.period||''; S.ans=o.ans||{}; S.set=Object.assign(DEF_SET(),o.set||{});}
+}catch(e){}
+let saveT=null;
+function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}},150); updateProgress(); }
+function A(id){ return S.ans[id]||(S.ans[id]={}); }
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+const parseNum=s=>{const v=parseFloat(String(s).replace(/[, ]/g,''));return isFinite(v)?v:null;};
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- questions ---------- */
+const PATHS=['Path 1','Path 2','Path 3','Path 4','Path 5'];
+const Q={
+  pick:{sec:0,type:'sort',auto:true,prompt:'Pick the connection',labels:[['wifi','Wireless'],['copper','Copper'],['fiber','Fiber']],
+    items:[['Connecting North America to Europe under the Atlantic Ocean','fiber','Fiber carries huge amounts of data over long distances.'],
+      ['A phone browsing the web in the school cafeteria','wifi','Phones move around, so they need wireless.'],
+      ['A desktop computer in the computer lab, a few feet from the network equipment','copper','A short, fixed connection: an inexpensive Ethernet cable works well.'],
+      ['A city’s main network line running under the streets between neighborhoods','fiber','Long distance and lots of traffic call for fiber.'],
+      ['A laptop that moves from classroom to classroom','wifi','Wireless lets it connect wherever it goes.']],
+    good:'All correct. Each technology fits a different job: wireless for moving devices, copper for short fixed links, fiber for long, busy ones.',
+    bad:'For the rows in red, think about distance, how much data travels, and whether the device moves.'},
+  vocab_mc:{sec:0,type:'mc',auto:true,prompt:'Which is the best example of a computing network?',
+    options:['A single laptop running a web browser','A group of laptops, phones and printers connected so they can send data to each other','A calculator','A spreadsheet program'],answer:1,
+    explain:'A network is a group of interconnected computing devices that can send and receive data.'},
+  kbps_num:{sec:1,type:'num',auto:true,prompt:'A connection has a bandwidth of 56 Kbps. How many bits per second is that?',
+    unit:'bits per second',check:v=>v===56000,explain:'1 kilobit is 1,000 bits, so 56 Kbps is 56,000 bits per second. Early home Internet connections ran at this speed.',hint:'A kilobit is 1,000 bits.'},
+  dl_num:{sec:1,type:'num',auto:true,prompt:'At full speed, how many seconds does it take to download a 40 MB file on a 20 Mbps connection?',
+    unit:'seconds',check:v=>v===16,explain:'40 MB × 8 = 320 megabits. 320 ÷ 20 = 16 seconds.',hint:'Convert megabytes to megabits first: multiply by 8.'},
+  rt_num:{sec:1,type:'num',auto:true,prompt:'Your request takes 25 ms to reach a game server, and the reply takes 35 ms to come back. What is the round-trip latency?',
+    unit:'ms',check:v=>v===60,explain:'Round trip = there and back: 25 + 35 = 60 ms.',hint:'Add the time there and the time back.'},
+  bw_lat_mc:{sec:1,type:'mc',auto:true,prompt:'Videos stream smoothly on your connection, but in an online game your character reacts a moment after you press a key. Which is the most likely cause?',
+    options:['Low bandwidth','High latency','Too many IP addresses','Using a fiber-optic cable'],answer:1,
+    explain:'Smooth video means there’s enough bandwidth. A delay before each reaction means each message takes a long time to arrive: high latency.'},
+  speedtest:{sec:1,type:'fr',prompt:'Internet providers usually offer faster download speeds than upload speeds. Why do you think that is? (Optional: run a speed test at home and include your download speed, upload speed and latency.)'},
+  ip_valid:{sec:2,type:'mc',auto:true,prompt:'Which is a valid IPv4 address?',
+    options:['192.168.1.256','10.0.0.1.5','172.16.254.1','300.2.3.4'],answer:2,
+    explain:'An IPv4 address has exactly four numbers, each from 0 to 255.'},
+  v6_mc:{sec:2,type:'mc',auto:true,prompt:'Why was IPv6 created?',
+    options:['To make IP addresses shorter','Because IPv4’s 32-bit addresses can’t give every device a unique address','To make the Internet wireless','To replace routers'],answer:1,
+    explain:'IPv4 allows about 4.3 billion addresses, and they’re running out. IPv6’s 128 bits allow vastly more.'},
+  hier_mc:{sec:2,type:'mc',auto:true,prompt:'Two devices have the IP addresses 198.51.100.37 and 198.51.100.52. What does the matching beginning most likely tell you?',
+    options:['They are the same device.','They are on the same network.','They were made by the same company.','They are on opposite sides of the world.'],answer:1,
+    explain:'IP addresses are hierarchical: the first part identifies the network, and the last part identifies the device on it.'},
+  fwd:{sec:3,type:'selects',auto:true,prompt:'Use the forwarding table to choose where the router sends each packet.',
+    items:[{label:'Destination 91.198.174.192',options:PATHS,answer:'Path 3'},
+      {label:'Destination 91.198.20.5',options:PATHS,answer:'Path 2'},
+      {label:'Destination 192.92.7.1',options:PATHS,answer:'Path 4'},
+      {label:'Destination 91.112.0.9',options:PATHS,answer:'Path 1'},
+      {label:'Destination 8.8.4.4',options:PATHS,answer:'Path 5'}],
+    explain:'The router picks the most specific matching prefix. 91.198.174.192 matches both 91.198 and 91.198.174, so it takes the more specific Path 3.'},
+  cut_num:{sec:4,type:'num',auto:true,prompt:'With every link repaired, what is the fewest number of links you need to cut so that no packet can get from Oakland to New York?',
+    unit:'links',check:v=>v===3,explain:'There are three paths from Oakland to New York that share no links, so you have to cut at least three. Oakland and New York each have only three links, so three is enough.',hint:'Try it in the network above, and watch the number of paths left.'},
+  spof_mc:{sec:4,type:'mc',auto:true,prompt:'What is a single point of failure?',
+    options:['A router that is faster than the others','A part of a system that brings down the whole system if it fails','The first router a packet visits','A connection that has never failed'],answer:1,
+    explain:'To make a system fault tolerant, engineers look for single points of failure and add redundancy there.'},
+  arpa_num:{sec:4,type:'num',auto:true,prompt:'In the 1969 ARPANET, how many different routes (without visiting any computer twice) are there from Utah to UCLA?',
+    unit:'routes',check:v=>v===2,explain:'Utah → SRI → UCLA, and Utah → SRI → UCSB → UCLA.',hint:'Every route from Utah has to start by going to SRI.'},
+  arpa_mc:{sec:4,type:'mc',auto:true,prompt:'In the 1969 ARPANET, which single connection, if it failed, would cut Utah off from everyone else?',
+    options:['UCSB ↔ UCLA','SRI ↔ UCLA','SRI ↔ Utah','UCSB ↔ SRI'],answer:2,
+    explain:'Utah had only one connection, so the SRI ↔ Utah link was a single point of failure.'},
+  fault_fr:{sec:4,type:'fr',prompt:'Think about a system you depend on, like your home Wi-Fi, the electricity in your house, or the school network. Where is a single point of failure, and what is the least expensive way to add redundancy?'},
+  ap1:{sec:5,type:'mc',auto:true,prompt:'Which of the following best describes bandwidth?',
+    options:['The time it takes for a message to reach its destination','The maximum amount of data that can be sent in a fixed amount of time','The number of devices connected to a network','The physical length of a network cable'],answer:1,
+    explain:'Bandwidth is the maximum data rate, usually measured in bits per second. The time a message takes is latency.'},
+  ap2:{sec:5,type:'mc',auto:true,prompt:'Which of the following best explains why the Internet is fault tolerant?',
+    options:['Every device has a backup battery.','There are often multiple paths between devices, so data can be routed around a failed connection.','All data travels through one central computer that never fails.','IP addresses never change.'],answer:1,
+    explain:'Redundant paths let packets avoid failed connections and routers.'},
+  ap3:{sec:5,type:'mc',auto:true,prompt:'Which best describes how a message travels across the Internet?',
+    options:['It travels as one large file directly from sender to receiver.','It is split into packets that are forwarded from router to router, and different packets may take different paths.','It is sent to every device on the Internet at once.','It must travel over a single fiber-optic cable.'],answer:1,
+    explain:'Messages are split into packets, and routers forward each packet toward its destination, possibly along different paths.'},
+  ap4:{sec:5,type:'mc',auto:true,prompt:'In a network, computer P connects only to router R. Router R connects to routers S and T, and both S and T connect to server Q. Which statement is true?',
+    options:['Router R is a single point of failure between P and Q.','There is no path from P to Q.','Router S is a single point of failure between P and Q.','There are four different paths from P to Q.'],answer:0,
+    explain:'Every path from P must go through R, so if R fails, P can’t reach Q. If S fails, packets can still go through T.'},
+  ap5:{sec:5,type:'mc',auto:true,prompt:'IPv4 addresses use 32 bits and IPv6 addresses use 128 bits. How many times as many IPv6 addresses are there as IPv4 addresses?',
+    options:['4 times','96 times','2⁹⁶ times','2¹²⁸ times'],answer:2,
+    explain:'2¹²⁸ ÷ 2³² = 2⁹⁶. Each extra bit doubles the number of addresses, and IPv6 has 96 more bits.'},
+  refl:{sec:5,type:'fr',prompt:'Describe the journey of a text message you send to a friend in another country, from your phone to theirs. Use at least four words from this lesson.'}
+};
+const SECTIONS=['Physical connections','Bit rate, bandwidth and latency','IP addresses','Packets and routing','Redundancy and fault tolerance','Check your understanding'];
+const ORDER=Object.keys(Q);
+
+function isDone(id){
+  const q=Q[id], a=S.ans[id]||{};
+  if(q.type==='fr') return !!(a.value&&a.value.trim().split(/\s+/).length>=3);
+  return (a.tries||0)>0;
+}
+function resultText(id){
+  const q=Q[id], a=S.ans[id]||{};
+  if(!q.auto) return '';
+  if(!a.tries) return 'Not attempted';
+  if(q.type==='sort') return `${a.score||0} of ${q.items.length} correct`+(a.tries>1?` after ${a.tries} checks`:' on the first check');
+  if(a.correct) return a.tries===1?'Correct on the first try':`Correct after ${a.tries} tries`;
+  return `Not correct yet (${a.tries} ${a.tries===1?'try':'tries'})`;
+}
+function answerText(id){
+  const q=Q[id], a=S.ans[id]||{};
+  if(q.type==='mc') return a.value!=null?q.options[a.value]:'(no answer)';
+  if(q.type==='sort'){ const lab=Object.fromEntries(q.labels); return q.items.map((it,i)=>`${it[0]}: ${lab[(a.value||{})[i]]||'(blank)'}`).join('\n'); }
+  if(q.type==='selects') return q.items.map((it,k)=>`${it.label}: ${(a.value||{})[k]||'(blank)'}`).join('\n');
+  return (a.value!=null&&a.value!=='')?String(a.value):'(no answer)';
+}
+function promptText(id){ return Q[id].prompt; }
+
+/* ---------- question rendering ---------- */
+function feedback(el,a,q){
+  const fb=el.querySelector('.fb'); if(!fb) return;
+  if(!a.tries){fb.textContent='';fb.className='fb';return;}
+  if(a.correct){fb.className='fb ok';fb.textContent='Correct. '+(q.explain||'');}
+  else{fb.className='fb no';fb.textContent='Not quite. '+(q.hint||'Look back at the reading and try again.');}
+}
+function renderMC(el,id,q){
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><div class="opts" role="group" aria-label="${esc(q.prompt)}"></div><div class="qrow"><button class="btn" type="button">Check</button><span class="fb" aria-live="polite"></span></div>`;
+  const box=el.querySelector('.opts'), a=A(id);
+  const paint=()=>{[...box.children].forEach((b,i)=>{b.setAttribute('aria-pressed',a.value===i);b.classList.toggle('right',!!a.correct&&i===q.answer);b.disabled=!!a.correct;}); el.querySelector('.btn').disabled=!!a.correct;};
+  q.options.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.className='opt';b.textContent=o;b.onclick=()=>{a.value=i;paint();save();};box.appendChild(b);});
+  el.querySelector('.btn').onclick=()=>{
+    if(a.value==null){const fb=el.querySelector('.fb');fb.className='fb no';fb.textContent='Choose an answer first.';return;}
+    a.tries=(a.tries||0)+1; a.correct=a.value===q.answer; paint(); feedback(el,a,q); save();
+  };
+  paint(); feedback(el,a,q);
+}
+function renderNum(el,id,q){
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><div class="numwrap"><input type="text" inputmode="numeric" aria-label="${esc(q.prompt)}"><span class="muted">${esc(q.unit||'')}</span></div><div class="qrow"><button class="btn" type="button">Check</button><span class="fb" aria-live="polite"></span></div>`;
+  const inp=el.querySelector('input'), a=A(id); inp.value=a.value||'';
+  const lock=()=>{inp.disabled=!!a.correct;el.querySelector('.btn').disabled=!!a.correct;};
+  inp.oninput=()=>{a.value=inp.value;save();};
+  const go=()=>{ const v=parseNum(inp.value); if(v==null){const fb=el.querySelector('.fb');fb.className='fb no';fb.textContent='Type a number first.';return;}
+    a.tries=(a.tries||0)+1; a.correct=!!q.check(v); lock(); feedback(el,a,q); save(); };
+  el.querySelector('.btn').onclick=go; inp.onkeydown=e=>{if(e.key==='Enter')go();};
+  lock(); feedback(el,a,q);
+}
+function renderFR(el,id,q){
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><textarea aria-label="${esc(q.prompt)}" placeholder="Type your answer"></textarea>`;
+  const t=el.querySelector('textarea'), a=A(id); t.value=a.value||'';
+  t.oninput=()=>{a.value=t.value;save();};
+}
+function renderSelects(el,id,q){
+  const a=A(id); a.value=a.value||{};
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><div class="sel-grid">${q.items.map((it,k)=>`<span class="lbl">${esc(it.label)}</span><select data-k="${k}" aria-label="${esc(it.label)}"><option value="">Choose…</option>${it.options.map(o=>`<option>${esc(o)}</option>`).join('')}</select>`).join('')}</div><div class="qrow"><button class="btn" type="button">Check</button><span class="fb" aria-live="polite"></span></div>`;
+  const sels=[...el.querySelectorAll('select')], fb=el.querySelector('.fb'), btn=el.querySelector('.btn');
+  const paint=()=>{ sels.forEach((s,k)=>{ s.value=a.value[k]||''; s.classList.remove('ok','no'); if(a.tries&&a.value[k]) s.classList.add(a.value[k]===q.items[k].answer?'ok':'no'); s.disabled=!!a.correct; }); btn.disabled=!!a.correct;
+    if(a.tries){ fb.className='fb '+(a.correct?'ok':'no'); fb.textContent=a.correct?'Correct. '+(q.explain||''):'Not quite. Fix the ones outlined in red.'; } };
+  sels.forEach((s,k)=>s.onchange=()=>{a.value[k]=s.value; s.classList.remove('ok','no'); save();});
+  btn.onclick=()=>{ if(sels.some((s,k)=>!a.value[k])){ fb.className='fb no'; fb.textContent='Choose an answer for each one first.'; return; } a.tries=(a.tries||0)+1; a.correct=q.items.every((it,k)=>a.value[k]===it.answer); paint(); save(); };
+  paint();
+}
+function renderSort(root,id,q){
+  const a=A(id); a.value=a.value||{};
+  root.innerHTML=`<div class="sort"></div><div class="qrow"><button class="btn" type="button">Check my answers</button><span class="fb" aria-live="polite"></span></div>`;
+  const list=root.querySelector('.sort'), fb=root.querySelector('.fb');
+  const paint=()=>{
+    [...list.children].forEach((row,i)=>{
+      row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',a.value[i]===b.dataset.v));
+      row.classList.remove('ok','no');
+      const why=row.querySelector('.why'); why.hidden=true;
+      if(a.tries&&a.value[i]){ const ok=a.value[i]===q.items[i][1]; row.classList.add(ok?'ok':'no'); if(ok&&a.correct){ why.hidden=false; } }
+    });
+    if(a.tries){ fb.className='fb '+(a.correct?'ok':'no'); fb.textContent=a.correct?q.good:`${a.score} of ${q.items.length} correct. ${q.bad}`; }
+  };
+  q.items.forEach((it,i)=>{
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML=`<span class="t">${esc(it[0])}<span class="why" hidden>${esc(it[2])}</span></span><span class="seg" role="group" aria-label="${esc(it[0])}">${q.labels.map(([v,l])=>`<button type="button" data-v="${v}">${esc(l)}</button>`).join('')}</span>`;
+    row.querySelectorAll('button').forEach(b=>b.onclick=()=>{a.value[i]=b.dataset.v;paint();save();});
+    list.appendChild(row);
+  });
+  root.querySelector('.btn').onclick=()=>{
+    const n=Object.keys(a.value).length;
+    if(n<q.items.length){fb.className='fb no';fb.textContent=`Answer all ${q.items.length} first (${n} done).`;return;}
+    a.tries=(a.tries||0)+1; a.score=q.items.filter((it,i)=>a.value[i]===it[1]).length; a.correct=a.score===q.items.length; paint(); save();
+  };
+  paint();
+}
+document.querySelectorAll('[data-q]').forEach(el=>{
+  const id=el.dataset.q, q=Q[id];
+  if(q.type==='mc') renderMC(el,id,q);
+  else if(q.type==='num') renderNum(el,id,q);
+  else if(q.type==='fr') renderFR(el,id,q);
+  else if(q.type==='selects') renderSelects(el,id,q);
+});
+document.querySelectorAll('[data-sort]').forEach(el=>renderSort(el,el.dataset.sort,Q[el.dataset.sort]));
+/* ---------- drawing helpers ---------- */
+function cssPal(){const cs=getComputedStyle(document.documentElement);const g=n=>cs.getPropertyValue(n).trim();return{ink:g('--ink'),soft:g('--ink-soft'),grid:g('--grid'),rule:g('--rule'),analog:g('--analog'),sample:g('--sample'),quant:g('--quant'),surface:g('--surface'),chip:g('--chip'),ok:g('--ok'),bad:g('--bad')};}
+function setup(c){
+  const r=c.getBoundingClientRect(); const w=Math.max(260,r.width), h=r.height||200, d=window.devicePixelRatio||1;
+  c.width=Math.round(w*d); c.height=Math.round(h*d);
+  const x=c.getContext('2d'); x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,w,h); return {x,w,h};
+}
+
+/* ---------- network data (shared by hero and simulator) ---------- */
+const NODES={SEA:['Seattle',110,70],OAK:['Oakland',70,235],DEN:['Denver',270,150],AUS:['Austin',300,320],CHI:['Chicago',450,85],TPA:['Tampa',535,325],NYC:['New York',580,170]};
+const LINKS=[['SEA','OAK'],['SEA','DEN'],['SEA','CHI'],['OAK','DEN'],['OAK','AUS'],['DEN','CHI'],['DEN','AUS'],['AUS','TPA'],['AUS','NYC'],['TPA','NYC'],['CHI','NYC']];
+const lkey=(a,b)=>[a,b].sort().join('-');
+const cutSet=()=>new Set(S.set.cut);
+function neighbors(n,cut){ const out=[]; LINKS.forEach(([a,b])=>{ if(cut.has(lkey(a,b))) return; if(a===n) out.push(b); else if(b===n) out.push(a); }); return out; }
+function shortest(from,to,cut){
+  const prev={}, seen=new Set([from]), q=[from];
+  while(q.length){ const n=q.shift(); if(n===to) break; neighbors(n,cut).sort().forEach(m=>{ if(!seen.has(m)){ seen.add(m); prev[m]=n; q.push(m); } }); }
+  if(!seen.has(to)) return null;
+  const p=[to]; while(p[0]!==from) p.unshift(prev[p[0]]); return p;
+}
+function countPaths(from,to,cut){
+  let n=0; const vis=new Set([from]);
+  (function dfs(u){ if(u===to){ n++; return; } neighbors(u,cut).forEach(v=>{ if(!vis.has(v)){ vis.add(v); dfs(v); vis.delete(v); } }); })(from);
+  return n;
+}
+
+/* ---------- hero ---------- */
+let heroPackets=[], heroT=0, heroRun=false;
+function heroRoute(){ const ks=Object.keys(NODES); let a=ks[Math.floor(Math.random()*ks.length)], b; do{ b=ks[Math.floor(Math.random()*ks.length)]; }while(b===a); return shortest(a,b,new Set()); }
+function drawHero(){
+  const c=$('#hero'); const {x,w,h}=setup(c); const P=cssPal();
+  const sx=w/660, sy=h/400, s=Math.min(sx,sy), ox=(w-660*s)/2, oy=(h-400*s)/2;
+  const X=n=>ox+NODES[n][1]*s+20*s, Y=n=>oy+NODES[n][2]*s+20*s;
+  x.lineWidth=2; x.strokeStyle=P.rule;
+  LINKS.forEach(([a,b])=>{ x.beginPath(); x.moveTo(X(a),Y(a)); x.lineTo(X(b),Y(b)); x.stroke(); });
+  heroPackets.forEach(p=>{ const i=Math.min(p.path.length-2,Math.floor(p.t)), f=p.t-i; if(i<0) return; const a=p.path[i], b=p.path[i+1]; const px=X(a)+(X(b)-X(a))*f, py=Y(a)+(Y(b)-Y(a))*f;
+    x.fillStyle=p.col; x.fillRect(px-7,py-5,14,10); });
+  Object.keys(NODES).forEach(n=>{ x.beginPath(); x.arc(X(n),Y(n),11,0,Math.PI*2); x.fillStyle=P.surface; x.fill(); x.lineWidth=3; x.strokeStyle=P.ink; x.stroke();
+    x.fillStyle=P.soft; x.font='13px "Atkinson Hyperlegible", system-ui, sans-serif'; x.textAlign='center'; x.fillText(NODES[n][0],X(n),Y(n)+28); });
+}
+function heroTick(){
+  if(!heroRun) return;
+  const P=cssPal();
+  if(heroPackets.length<4&&Math.random()<.03){ const p=heroRoute(); if(p) heroPackets.push({path:p,t:0,col:Math.random()<.5?P.quant:P.analog}); }
+  heroPackets.forEach(p=>p.t+=.012); heroPackets=heroPackets.filter(p=>p.t<p.path.length-1);
+  drawHero(); requestAnimationFrame(heroTick);
+}
+function startHero(){
+  if(reduce){ const P=cssPal(); heroPackets=[{path:['OAK','DEN','CHI','NYC'],t:1.5,col:P.quant},{path:['SEA','DEN','AUS','TPA'],t:.6,col:P.analog}]; drawHero(); return; }
+  if('IntersectionObserver' in window){ new IntersectionObserver(es=>{ const v=es.some(e=>e.isIntersecting); if(v&&!heroRun){ heroRun=true; requestAnimationFrame(heroTick); } else if(!v) heroRun=false; }).observe($('#hero')); }
+  else { heroRun=true; requestAnimationFrame(heroTick); }
+}
+
+/* ---------- line coding ---------- */
+let lcCursor=-1, lcTimer=null;
+function lcBits(){ return Array.from(S.set.lcText||'').map(ch=>{ const c=ch.charCodeAt(0); return c<256?c.toString(2).padStart(8,'0'):'00111111'; }).join(''); }
+function drawLine(){
+  const c=$('#cvLine'); const {x,w,h}=setup(c); const P=cssPal(); const bits=lcBits();
+  document.querySelectorAll('#lcMedium button').forEach(b=>b.setAttribute('aria-pressed',S.set.lcMedium===b.dataset.v));
+  $('#lcText').value=S.set.lcText;
+  if(!bits.length){ x.fillStyle=P.soft; x.font='15px system-ui'; x.fillText('Type up to 3 characters to send.',16,h/2); $('#lcOut').innerHTML=''; return; }
+  const L=16,R=16,T=34,B=36, bw=(w-L-R)/bits.length, hi=T+10, lo=h-B-6;
+  const fiber=S.set.lcMedium==='fiber';
+  if(fiber){ x.fillStyle=P.ink; x.fillRect(L,T,w-L-R,h-T-B); }
+  for(let i=0;i<bits.length;i++){
+    const bx=L+i*bw, on=bits[i]==='1', active=i===lcCursor, past=lcCursor>=0&&i<lcCursor;
+    if(fiber){ if(on){ x.fillStyle=P.analog; x.globalAlpha=active?1:(lcCursor>=0&&!past?.35:.9); x.fillRect(bx+2,T+6,bw-4,h-T-B-12); x.globalAlpha=1; } }
+    x.fillStyle=active?P.quant:P.soft; x.font=`${Math.min(15,bw*.7)}px "JetBrains Mono", monospace`; x.textAlign='center'; x.fillText(bits[i],bx+bw/2,h-12);
+    if(i%8===0){ x.fillStyle=P.ink; x.font='12px system-ui'; x.textAlign='left'; x.fillText(`“${S.set.lcText[i/8]}”`,bx+2,18); if(i){ x.strokeStyle=P.rule; x.setLineDash([3,4]); x.beginPath(); x.moveTo(bx,T-6); x.lineTo(bx,h-B+4); x.stroke(); x.setLineDash([]); } }
+  }
+  if(!fiber){
+    x.strokeStyle=P.analog; x.lineWidth=3; x.beginPath();
+    for(let i=0;i<bits.length;i++){ const y=bits[i]==='1'?hi:lo, bx=L+i*bw; if(i===0) x.moveTo(bx,y); else x.lineTo(bx,y); x.lineTo(bx+bw,y); }
+    x.stroke();
+    x.fillStyle=P.soft; x.font='12px system-ui'; x.textAlign='left'; x.fillText('voltage high = 1, low = 0',L,T-4);
+  } else { x.fillStyle=P.soft; x.font='12px system-ui'; x.textAlign='left'; x.fillText('light on = 1, off = 0',L,T-4); }
+  if(lcCursor>=0&&lcCursor<bits.length){ x.strokeStyle=P.quant; x.lineWidth=2; x.strokeRect(L+lcCursor*bw+1,T-2,bw-2,h-T-B+4); }
+  const n=bits.length;
+  $('#lcOut').innerHTML=`<span class="chip">${n} bits</span><span class="chip">At 4 bits per second: ${n/4} seconds</span><span class="chip">At 100 Mbps: ${fmt(n/100)} microseconds</span>`;
+}
+function lcSend(){
+  clearInterval(lcTimer); const n=lcBits().length; if(!n) return;
+  if(reduce){ lcCursor=-1; drawLine(); return; }
+  lcCursor=0; drawLine();
+  lcTimer=setInterval(()=>{ lcCursor++; if(lcCursor>=n){ clearInterval(lcTimer); lcCursor=-1; } drawLine(); },250);
+}
+$('#lcText').oninput=e=>{ S.set.lcText=e.target.value.slice(0,3); lcCursor=-1; drawLine(); save(); };
+document.querySelectorAll('#lcMedium button').forEach(b=>b.onclick=()=>{ S.set.lcMedium=b.dataset.v; drawLine(); save(); });
+$('#lcSend').onclick=lcSend;
+
+/* ---------- download time ---------- */
+function fmtTime(sec){ if(!isFinite(sec)) return '—'; if(sec<1) return `${fmt(Math.round(sec*1000))} ms`; if(sec<120) return `${fmt(Math.round(sec*10)/10)} seconds`; if(sec<7200) return `${fmt(Math.round(sec/6)/10)} minutes`; return `${fmt(Math.round(sec/360)/10)} hours`; }
+function updDL(){
+  $('#dlSize').value=S.set.dlSize; $('#dlBw').value=S.set.dlBw;
+  const mb=parseNum(S.set.dlSize), bw=parseNum(S.set.dlBw);
+  if(mb==null||bw==null||bw<=0){ $('#dlOut').textContent='—'; $('#dlOut2').textContent='Enter a file size and a bandwidth.'; return; }
+  const sec=mb*8/bw; $('#dlOut').textContent=fmtTime(sec);
+  $('#dlOut2').textContent=`${fmt(mb)} MB × 8 = ${fmt(mb*8)} megabits ÷ ${fmt(bw)} Mbps = ${fmt(Math.round(sec*100)/100)} seconds, at best`;
+}
+$('#dlSize').oninput=e=>{S.set.dlSize=e.target.value;updDL();save();};
+$('#dlBw').oninput=e=>{S.set.dlBw=e.target.value;updDL();save();};
+document.querySelectorAll('#dlPresets [data-s]').forEach(b=>b.onclick=()=>{S.set.dlSize=b.dataset.s;updDL();save();});
+
+/* ---------- latency ---------- */
+const TRIPS=[['San Francisco → New York',2570],['San Francisco → London',5360],['Los Angeles → Tokyo',5470],['San Francisco → Sydney',7420]];
+function updLat(){
+  const box=$('#latPresets');
+  if(!box.children.length) TRIPS.forEach(([n],i)=>{ const b=document.createElement('button'); b.type='button'; b.className='btn secondary'; b.textContent=n; b.onclick=()=>{S.set.lat=i;updLat();save();}; box.appendChild(b); });
+  [...box.children].forEach((b,i)=>b.setAttribute('aria-pressed',S.set.lat===i));
+  const [name,mi]=TRIPS[S.set.lat]||TRIPS[0], vac=mi/186.282, fib=vac*1.5;
+  $('#latOut').innerHTML=`<span class="chip">${fmt(mi)} miles</span><span class="chip">Light in a vacuum: ${vac.toFixed(1)} ms one way</span><span class="chip">Light in fiber (about ⅔ as fast): ${fib.toFixed(1)} ms one way</span><span class="chip ok">Fastest possible round trip in fiber: about ${Math.round(fib*2)} ms</span><span class="chip">Real latency is higher: cables don’t run in straight lines, and every router adds a little delay.</span>`;
+}
+
+/* ---------- IPv4 explorer ---------- */
+function updIP(){
+  $('#ipIn').value=S.set.ip; $('#ipNet').value=S.set.ipNet;
+  const raw=S.set.ip.trim(), parts=raw.split('.'), out=$('#ipOut');
+  const ok=parts.length===4&&parts.every(p=>/^\d{1,3}$/.test(p)&&+p<=255);
+  if(!ok){ let why='An IPv4 address needs exactly four numbers separated by dots.'; if(parts.length===4){ const bad=parts.find(p=>!/^\d{1,3}$/.test(p)||+p>255); why=`“${esc(bad)}” isn’t a number from 0 to 255.`; } out.innerHTML=`<p class="fb no">Not a valid IPv4 address. ${why}</p>`; return; }
+  const k=+S.set.ipNet;
+  out.innerHTML=`<div class="octets">${parts.map((p,i)=>`<div class="oct ${i<k?'net':'host'}"><b class="mono">${+p}</b><span class="mono">${(+p).toString(2).padStart(8,'0')}</span></div>`).join('')}</div>
+    <p class="small-note"><span class="keynet">Network</span> ${parts.slice(0,k).join('.')} (${k*8} bits) &nbsp; <span class="keyhost">Device</span> ${parts.slice(k).join('.')} (${(4-k)*8} bits): up to ${fmt(2**((4-k)*8))} addresses on this network</p>`;
+}
+$('#ipIn').oninput=e=>{S.set.ip=e.target.value;updIP();save();};
+$('#ipNet').onchange=e=>{S.set.ipNet=e.target.value;updIP();save();};
+
+/* ---------- routing simulator ---------- */
+const SVGNS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent){ const e=document.createElementNS(SVGNS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+let rtAnim=null;
+function buildNet(){
+  const svg=$('#netsvg'); svg.innerHTML='';
+  const gL=el('g',{},svg), gP=el('g',{},svg), gN=el('g',{},svg);
+  LINKS.forEach(([a,b])=>{
+    const k=lkey(a,b), [,x1,y1]=NODES[a], [,x2,y2]=NODES[b];
+    const g=el('g',{class:'lnk','data-k':k,tabindex:'0',role:'button','aria-label':`Link between ${NODES[a][0]} and ${NODES[b][0]}`},gL);
+    el('line',{x1,y1,x2,y2,class:'hit'},g); el('line',{x1,y1,x2,y2,class:'vis'},g);
+    const mx=(x1+x2)/2, my=(y1+y2)/2; const t=el('text',{x:mx,y:my+6,class:'cutx'},g); t.textContent='✕';
+    const tog=()=>{ const s=cutSet(); s.has(k)?s.delete(k):s.add(k); S.set.cut=[...s]; updNet(); save(); };
+    g.addEventListener('click',tog); g.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } });
+  });
+  el('polyline',{id:'rtPath',class:'route',points:''},gP);
+  el('rect',{id:'rtPkt',width:18,height:12,rx:3,class:'pkt',x:-100,y:-100},gP);
+  Object.entries(NODES).forEach(([k,[name,x,y]])=>{ const g=el('g',{class:'node','data-n':k},gN); el('circle',{cx:x,cy:y,r:16},g); const t=el('text',{x,y:y+38},g); t.textContent=name; });
+  ['rtFrom','rtTo'].forEach(id=>{ const s=$('#'+id); s.innerHTML=Object.entries(NODES).map(([k,[n]])=>`<option value="${k}">${n}</option>`).join(''); });
+}
+function updNet(animate){
+  const cut=cutSet(); $('#rtFrom').value=S.set.from; $('#rtTo').value=S.set.to;
+  document.querySelectorAll('#netsvg .lnk').forEach(g=>g.classList.toggle('cut',cut.has(g.dataset.k)));
+  document.querySelectorAll('#netsvg .node').forEach(g=>g.classList.toggle('end',g.dataset.n===S.set.from||g.dataset.n===S.set.to));
+  const f=S.set.from, t=S.set.to, out=$('#rtOut'), pl=$('#rtPath'), pk=$('#rtPkt');
+  if(f===t){ pl.setAttribute('points',''); out.innerHTML='<span class="chip">Pick two different routers.</span>'; return; }
+  const p=shortest(f,t,cut), n=countPaths(f,t,cut);
+  pl.setAttribute('points',p?p.map(k=>NODES[k][1]+','+NODES[k][2]).join(' '):'');
+  out.innerHTML=`<span class="chip">Links cut: ${cut.size}</span>`+(p?`<span class="chip">Shortest path: ${p.map(k=>NODES[k][0]).join(' → ')} (${p.length-1} hops)</span><span class="chip ${n===1?'bad':'ok'}">${n} possible path${n===1?'':'s'}${n===1?': one more cut on it could split the network':''}</span>`
+    :`<span class="chip bad">No path! The network is split, so ${NODES[t][0]} is unreachable from ${NODES[f][0]}.</span>`);
+  cancelAnimationFrame(rtAnim); pk.setAttribute('x',-100);
+  if(animate&&p){
+    if(reduce){ const [,x,y]=NODES[t]; pk.setAttribute('x',x-9); pk.setAttribute('y',y-6); return; }
+    const t0=performance.now(), per=500;
+    const step=now=>{ const prog=(now-t0)/per, i=Math.floor(prog);
+      if(i>=p.length-1){ const [,x,y]=NODES[t]; pk.setAttribute('x',x-9); pk.setAttribute('y',y-6); return; }
+      const f2=prog-i, [,x1,y1]=NODES[p[i]], [,x2,y2]=NODES[p[i+1]];
+      pk.setAttribute('x',x1+(x2-x1)*f2-9); pk.setAttribute('y',y1+(y2-y1)*f2-6); rtAnim=requestAnimationFrame(step); };
+    rtAnim=requestAnimationFrame(step);
+  }
+}
+$('#rtFrom').onchange=e=>{S.set.from=e.target.value;updNet();save();};
+$('#rtTo').onchange=e=>{S.set.to=e.target.value;updNet();save();};
+$('#rtSend').onclick=()=>updNet(true);
+$('#rtReset').onclick=()=>{S.set.cut=[];updNet();save();};
+
+/* ---------- ARPANET 1969 ---------- */
+(function(){
+  const svg=$('#arpa'), N={SRI:[110,60],UCSB:[60,180],UCLA:[250,200],Utah:[420,70]};
+  [['SRI','UCSB'],['SRI','UCLA'],['UCSB','UCLA'],['SRI','Utah']].forEach(([a,b])=>el('line',{x1:N[a][0],y1:N[a][1],x2:N[b][0],y2:N[b][1],class:'alink'},svg));
+  Object.entries(N).forEach(([k,[x,y]])=>{ el('circle',{cx:x,cy:y,r:14,class:'anode'},svg); const t=el('text',{x,y:y-24,class:'alabel'},svg); t.textContent=k; });
+})();
+
+/* ---------- identity + progress ---------- */
+const nameEl=$('#name'), perEl=$('#period');
+nameEl.value=S.name; perEl.value=S.period;
+nameEl.oninput=()=>{S.name=nameEl.value;save();};
+perEl.oninput=()=>{S.period=perEl.value;save();};
+function secDone(i){ return ORDER.filter(id=>Q[id].sec===i).every(isDone); }
+function scoreInfo(){ const auto=ORDER.filter(id=>Q[id].auto); return {n:auto.filter(id=>(S.ans[id]||{}).correct).length,total:auto.length}; }
+function updateProgress(){
+  $('#who').textContent=S.name.trim()?`${S.name.trim()}${S.period.trim()?' · Period '+S.period.trim():''}`:'Internet fundamentals';
+  document.querySelectorAll('.progress a[data-sec]').forEach(a=>a.classList.toggle('done',secDone(+a.dataset.sec)));
+  $('#checklist').innerHTML=SECTIONS.map((s,i)=>`<li class="${secDone(i)?'done':''}"><span class="mark">${secDone(i)?'✓':i+1}</span>${esc(s)}${secDone(i)?'':' <span class="muted small">(not finished)</span>'}</li>`).join('');
+  const sc=scoreInfo(); $('#scoreLine').textContent=`Auto-checked questions correct: ${sc.n} of ${sc.total}.`;
+}
+
+
+/* ---------- recap ---------- */
+const KEY_IDEAS=[
+  'The Internet is a network of networks. Physical connections send bits as electricity (copper), light (fiber-optic) or radio waves (wireless), with trade-offs in speed, distance and cost.',
+  'Bits travel one after another as a signal. Bit rate is bits sent per second; bandwidth is the maximum amount of data a connection can send in a fixed time. Latency is how long a message takes to arrive.',
+  'Every device on the Internet has an IP address. IPv4 uses 32 bits (about 4.3 billion addresses) and is running out; IPv6 uses 128 bits. Addresses are hierarchical: network first, then device.',
+  'Messages are split into packets with a header (source and destination IP) and data. Routers forward packets hop by hop along a path, using forwarding tables of address prefixes.',
+  'Redundancy (multiple paths) makes the Internet fault tolerant: packets are routed around failures. A single point of failure can bring down a whole system, but redundancy costs money.'
+];
+function qa(id){ return {type:'qa',p:promptText(id),a:answerText(id),r:resultText(id)}; }
+function buildBlocks(){
+  const B=[{type:'ideas'}];
+  SECTIONS.forEach((title,i)=>{ B.push({type:'h',t:`${i+1}. ${title}`}); ORDER.filter(id=>Q[id].sec===i).forEach(id=>B.push(qa(id))); });
+  return B;
+}
+function renderRecap(B){
+  const sc=scoreInfo(), d=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  let h=`<h4>Internet fundamentals</h4><div>${esc(S.name.trim()||'(name missing)')}${S.period.trim()?' · Period '+esc(S.period.trim()):''} · ${d}</div><div class="cap">Auto-checked questions correct: ${sc.n} of ${sc.total}</div>`;
+  B.forEach(b=>{
+    if(b.type==='ideas') h+=`<h5>Key ideas</h5><ul>${KEY_IDEAS.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`;
+    else if(b.type==='h') h+=`<h5>${esc(b.t)}</h5>`;
+    else h+=`<div class="qa"><div class="p">${esc(b.p)}</div><div class="a">${esc(b.a)}</div>${b.r?`<div class="r">${esc(b.r)}</div>`:''}</div>`;
+  });
+  $('#recap').innerHTML=h;
+}
+
+const SUPS={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9'};
+const clean=s=>String(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+[...m].map(c=>SUPS[c]).join('')).replace(/↔/g,'<->').replace(/⅔/g,'2/3').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—−]/g,'-').replace(/×/g,'x').replace(/÷/g,'/').replace(/…/g,'...').replace(/→/g,'->').replace(/␣/g,'space').replace(/·/g,'-').replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g,'');
+function buildPDF(B){
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'pt',format:'letter'});
+  const W=612,H=792,M=54,CW=W-2*M; let y=M;
+  const need=hh=>{ if(y+hh>H-M){ doc.addPage(); y=M; } };
+  const txt=(s,{size=10.5,bold=false,color=[24,35,61],indent=0,gap=3}={})=>{
+    doc.setFont('helvetica',bold?'bold':'normal'); doc.setFontSize(size); doc.setTextColor(...color);
+    const lh=size*1.38;
+    clean(s).split('\n').forEach(par=>{ doc.splitTextToSize(par||' ',CW-indent).forEach(ln=>{ need(lh); doc.text(ln,M+indent,y+size); y+=lh; }); });
+    y+=gap;
+  };
+  const rule=()=>{ need(10); doc.setDrawColor(195,207,223); doc.setLineWidth(.8); doc.line(M,y+4,W-M,y+4); y+=12; };
+  const sc=scoreInfo(), d=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  txt('Internet fundamentals',{size:20,bold:true,gap:2});
+  txt(`${S.name.trim()}${S.period.trim()?'   |   Period '+S.period.trim():''}   |   ${d}`,{size:11,gap:1});
+  txt(`Auto-checked questions correct: ${sc.n} of ${sc.total}`,{size:10,color:[74,88,120],gap:6});
+  B.forEach(b=>{
+    if(b.type==='ideas'){ rule(); txt('Key ideas',{size:13,bold:true,gap:4}); KEY_IDEAS.forEach(k=>txt('-  '+k,{indent:8,gap:4})); }
+    else if(b.type==='h'){ y+=6; rule(); txt(b.t,{size:13,bold:true,gap:4}); }
+    else if(b.type==='img'){ const iw=b.pw||170, ih=b.ph||170; need(ih+24); doc.addImage(b.src,b.src.startsWith('data:image/jpeg')?'JPEG':'PNG',M,y,iw,ih); y+=ih+4; txt(b.cap,{size:9,color:[74,88,120],gap:6}); }
+    else { txt(b.p,{bold:true,gap:1}); txt(b.a,{indent:12,gap:b.r?1:6}); if(b.r) txt(b.r,{indent:12,size:9,color:[74,88,120],gap:6}); }
+  });
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(120,130,150); doc.text(clean(`${S.name.trim()} - Internet fundamentals - page ${i} of ${n}`),M,H-28); }
+  return doc;
+}
+const status=s=>{$('#status').textContent=s;};
+const dlCap=(window.claude&&typeof window.claude.use==='function')?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+function needName(){ if(S.name.trim()) return false; status('Add your name at the top of the page first.'); nameEl.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'}); setTimeout(()=>nameEl.focus({preventScroll:true}),400); return true; }
+$('#dlPdf').onclick=async()=>{
+  if(needName()) return;
+  const B=buildBlocks(); renderRecap(B);
+  if(!window.jspdf){ status('The PDF tool didn’t load. Use “Print or save as PDF” instead.'); return; }
+  let doc; try{ doc=buildPDF(B); }catch(e){ status('Something went wrong building the PDF. Use “Print or save as PDF” instead.'); return; }
+  const fname=(S.name.trim().replace(/[^\w\- ]+/g,'').replace(/\s+/g,'_')||'student')+'_Internet_Fundamentals.pdf';
+  status('Preparing your PDF…');
+  const dl=await dlCap;
+  if(dl){
+    try{ await dl.save({filename:fname,data:doc.output('blob')}); status('Saved. Upload the PDF to your Canvas assignment.'); return; }
+    catch(e){ const c=e&&e.code; if(c==='declined'){status('Download canceled. Click Download PDF to try again.');return;} if(c==='rate_limited'){status('A save prompt is already open.');return;} }
+  }
+  try{ doc.save(fname); status('Your PDF should be in your downloads. If nothing appeared, use “Print or save as PDF.”'); }
+  catch(e){ status('Downloading isn’t available here. Use “Print or save as PDF” instead.'); }
+};
+$('#printPdf').onclick=async()=>{
+  if(needName()) return;
+  renderRecap(buildBlocks());
+  await Promise.all([...document.querySelectorAll('#recap img')].map(i=>i.decode?i.decode().catch(()=>{}):null));
+  try{ window.print(); status('In the print window, choose “Save as PDF” as the destination.'); }
+  catch(e){ status('Printing isn’t available here. Use Download PDF instead.'); }
+};
+let resetArmed=false;
+$('#reset').onclick=()=>{
+  if(!resetArmed){ resetArmed=true; $('#reset').textContent='Click again to erase everything'; setTimeout(()=>{resetArmed=false;$('#reset').textContent='Erase my answers and start over';},4000); return; }
+  try{localStorage.removeItem(STORE);}catch(e){} location.reload();
+};
+
+/* ---------- init ---------- */
+buildNet();
+updateProgress(); drawLine(); updDL(); updLat(); updIP(); updNet(); startHero();
+if('IntersectionObserver' in window){ new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)) renderRecap(buildBlocks()); },{rootMargin:'200px'}).observe($('#recap-section')); }
+else renderRecap(buildBlocks());
+let rt=null, lastW=innerWidth; window.addEventListener('resize',()=>{ if(innerWidth===lastW) return; lastW=innerWidth; clearTimeout(rt); rt=setTimeout(()=>{drawLine(); if(!heroRun) drawHero();},150); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{drawLine(); drawHero();});
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{drawLine(); drawHero();});
+})();
+</script>
+</body>
+</html>
