@@ -1,0 +1,1184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Packets, TCP and UDP</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+
+:root{
+  color-scheme: light;
+  --paper:#F4F7FB; --paper-glass:rgba(244,247,251,.86); --surface:#FFFFFF; --chip:#EAF0F7;
+  --ink:#18233D; --ink-soft:#4A5878; --grid:#DCE5F0; --grid-faint:#E7EDF5; --rule:#C3CFDF;
+  --analog:#C98200; --sample:#E0473A; --quant:#6A3FB5; --quant-tint:#EFE8FB;
+  --ok:#1F7A4D; --ok-tint:#E3F4EA; --bad:#B42318; --bad-tint:#FCE9E7; --focus:#2F6FEB;
+  --font-body:"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display:"Bricolage Grotesque", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --paper:#0E1524; --paper-glass:rgba(14,21,36,.86); --surface:#162036; --chip:#1D2942;
+    --ink:#E7ECF5; --ink-soft:#A7B3C9; --grid:#26355290; --grid-faint:#131C2E; --rule:#33456A;
+    --analog:#F2B33D; --sample:#FF6B5E; --quant:#B08CFF; --quant-tint:#2A2346;
+    --ok:#4CC38A; --ok-tint:#173326; --bad:#FF7A6E; --bad-tint:#3A1C1C; --focus:#7AA7FF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --paper:#0E1524; --paper-glass:rgba(14,21,36,.86); --surface:#162036; --chip:#1D2942;
+  --ink:#E7ECF5; --ink-soft:#A7B3C9; --grid:#26355290; --grid-faint:#131C2E; --rule:#33456A;
+  --analog:#F2B33D; --sample:#FF6B5E; --quant:#B08CFF; --quant-tint:#2A2346;
+  --ok:#4CC38A; --ok-tint:#173326; --bad:#FF7A6E; --bad-tint:#3A1C1C; --focus:#7AA7FF;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 72px); -webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font:17px/1.62 var(--font-body);
+  background-image:linear-gradient(var(--grid-faint) 1px,transparent 1px),linear-gradient(90deg,var(--grid-faint) 1px,transparent 1px);
+  background-size:24px 24px;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+img,canvas{max-width:100%}
+
+/* progress bar */
+.progress{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--paper-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.progress .in{max-width:820px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:8px;overflow-x:auto}
+.progress .who{font-weight:700;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:.95rem}
+.progress a{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--rule);color:var(--ink-soft);text-decoration:none;font:700 .85rem var(--font-mono);background:var(--surface)}
+.progress a.done{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.progress a.recap-link{width:auto;border-radius:16px;padding:0 12px;font-family:var(--font-body)}
+
+/* hero */
+.hero{max-width:1040px;margin:0 auto;padding:36px 20px 8px}
+.hero-text{max-width:720px;margin:0 auto}
+#recap:empty{display:none}
+.home-link{display:inline-block;margin-bottom:8px;color:var(--ink-soft);font-weight:700;font-size:.95rem}
+.hero canvas{display:block;width:100%;height:220px}
+.hero h1{font:800 clamp(2.6rem,8vw,4.8rem)/1 var(--font-display);letter-spacing:-.025em;margin:18px 0 14px;max-width:12ch}
+.hero .lede{font-size:1.15rem;max-width:58ch;color:var(--ink-soft);margin:0}
+
+main{max-width:760px;margin:0 auto;padding:0 20px 80px}
+.idcard{margin:32px 0 0;background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;display:grid;grid-template-columns:2fr 1fr;gap:14px 16px}
+.idcard p{grid-column:1/-1;margin:0;color:var(--ink-soft);font-size:.95rem}
+label.field{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:.95rem}
+input[type=text],input[type=number],select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--rule);border-radius:8px;padding:9px 11px;width:100%}
+textarea{min-height:96px;resize:vertical;line-height:1.5}
+@media (max-width:560px){.idcard{grid-template-columns:1fr}}
+
+/* sections */
+section.step{margin:84px 0 0}
+.step-head{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+.step-no{font:800 3.2rem/1 var(--font-display);color:var(--analog);min-width:1.1ch}
+h2{font:800 clamp(1.7rem,4.6vw,2.2rem)/1.1 var(--font-display);letter-spacing:-.015em;margin:0}
+h3{font:600 1.3rem/1.2 var(--font-display);margin:40px 0 8px}
+p{margin:12px 0;max-width:68ch}
+.muted{color:var(--ink-soft)}
+.small{font-size:.92rem}
+code,.mono{font-family:var(--font-mono);font-size:.92em}
+
+.keyidea{background:var(--chip);border-radius:10px;padding:14px 18px;margin:26px 0 0}
+.keyidea strong{display:block;font-family:var(--font-display);font-size:1.05rem;margin-bottom:2px}
+.keyidea p{margin:4px 0}
+
+/* lab */
+.lab{background:var(--surface);border:1px solid var(--rule);border-radius:12px;overflow:hidden;margin:20px 0}
+.lab canvas{display:block;width:100%;height:270px}
+.lab canvas.short{height:190px}
+@media (max-width:560px){.lab canvas{height:230px}}
+.controls{border-top:1px solid var(--rule);padding:14px 16px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+.controls label{display:flex;align-items:center;gap:10px;font-weight:700;font-size:.95rem}
+.controls input[type=range]{accent-color:var(--quant);width:180px}
+.controls .val{font-family:var(--font-mono);font-weight:700;min-width:5ch}
+.readouts{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px}
+.chip{font-family:var(--font-mono);font-size:.82rem;background:var(--chip);border-radius:6px;padding:4px 9px}
+.chip.ok{background:var(--ok-tint);color:var(--ok)}
+.chip.bad{background:var(--bad-tint);color:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 16px 0;font-size:.88rem;color:var(--ink-soft)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:0;border-top:3px solid;display:inline-block}
+.sw.dot{width:10px;height:10px;border:none;border-radius:50%}
+.sw.dash{border-top-style:dashed}
+
+/* buttons */
+button{font:inherit;cursor:pointer}
+.btn{background:var(--ink);color:var(--paper);border:none;border-radius:8px;padding:9px 16px;font-weight:700}
+.btn.secondary{background:transparent;color:var(--ink);border:1.5px solid var(--rule)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.big{padding:13px 22px;font-size:1.05rem}
+
+/* questions */
+.q{margin:26px 0;border-left:3px solid var(--quant);padding:2px 0 2px 16px}
+.q .prompt{font-weight:700;margin:0 0 10px}
+.opts{display:grid;gap:7px}
+.opt{display:block;width:100%;text-align:left;background:var(--surface);color:var(--ink);border:1.5px solid var(--rule);border-radius:8px;padding:10px 13px;line-height:1.45}
+.opt[aria-pressed=true]{border-color:var(--quant);background:var(--quant-tint)}
+.opt.right{border-color:var(--ok);background:var(--ok-tint)}
+.opt:disabled{cursor:default}
+.qrow{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+.fb{font-size:.95rem;flex:1 1 260px}
+.fb.ok{color:var(--ok)} .fb.no{color:var(--bad)}
+.numwrap{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.numwrap input{max-width:200px;font-family:var(--font-mono)}
+.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.levels .cell{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:10px}
+.levels .cell b{font-family:var(--font-mono);display:block;margin-bottom:6px}
+.levels input{font-family:var(--font-mono)}
+@media (max-width:560px){.levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* sort */
+.sort{display:grid;gap:6px}
+.sort .row{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--rule);border-radius:8px;padding:8px 10px}
+.sort .row .t{flex:1}
+.sort .row.ok{border-color:var(--ok)} .sort .row.no{border-color:var(--bad)}
+.seg{display:flex;border:1.5px solid var(--rule);border-radius:7px;overflow:hidden;flex:none}
+.seg button{background:transparent;border:none;color:var(--ink);padding:6px 11px;font-size:.9rem;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+
+/* encode */
+.enc{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:14px 16px;border-top:1px solid var(--rule)}
+.enc label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--ink-soft);text-align:center}
+.enc input{text-align:center;font-family:var(--font-mono);font-weight:700;padding:8px 2px}
+.enc input.ok{border-color:var(--ok);background:var(--ok-tint)} .enc input.no{border-color:var(--bad);background:var(--bad-tint)}
+@media (max-width:560px){.enc{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bitstream{font-family:var(--font-mono);font-size:1.15rem;word-break:break-all;background:var(--chip);border-radius:8px;padding:12px 14px;margin:12px 0 0}
+.bitstream .grp:nth-child(odd){color:var(--quant)}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:16px}
+@media (max-width:640px){.calc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.calc-out{padding:0 16px 16px}
+.calc-out .big{font:700 1.6rem/1.2 var(--font-mono)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px 0}
+
+/* recap */
+.status{margin:12px 0 0;font-weight:700;min-height:1.5em}
+.checklist{list-style:none;padding:0;margin:16px 0;display:grid;gap:6px}
+.checklist li{display:flex;gap:10px;align-items:center}
+.checklist .mark{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:700;border:1.5px solid var(--rule);flex:none}
+.checklist li.done .mark{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+#recap{background:#fff;color:#18233D;border:1px solid var(--rule);border-radius:12px;padding:28px 30px;margin-top:24px;font-size:.95rem}
+#recap h4{font:800 1.5rem/1.15 var(--font-display);margin:0 0 4px}
+#recap h5{font:700 1.1rem var(--font-display);margin:24px 0 6px;border-bottom:1px solid #C3CFDF;padding-bottom:4px}
+#recap .qa{margin:10px 0}
+#recap .qa .p{font-weight:700}
+#recap .qa .a{white-space:pre-wrap;margin-left:12px}
+#recap .qa .r{margin-left:12px;font-size:.88rem;color:#4A5878}
+#recap img{display:block;width:100%;max-width:560px;border:1px solid #DCE5F0;border-radius:6px;margin:8px 0 2px}
+#recap .cap{font-size:.85rem;color:#4A5878}
+#recap ul{margin:6px 0;padding-left:20px}
+footer{max-width:760px;margin:0 auto;padding:30px 20px 60px;color:var(--ink-soft);font-size:.9rem;border-top:1px solid var(--rule)}
+footer .btn{margin-top:10px}
+
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+@media print{
+  @page{margin:.6in}
+  body{background:#fff!important}
+  body::before{display:none}
+  body *{visibility:hidden}
+  #recap,#recap *{visibility:visible}
+  #recap{position:absolute;left:0;top:0;width:100%;border:none;padding:0;margin:0}
+  #recap h5{break-after:avoid}
+  #recap .qa,#recap img{break-inside:avoid}
+}
+
+/* copyright lesson additions */
+.panel-title{font-weight:700;font-size:.9rem;color:var(--ink-soft);margin:0 0 8px}
+.home-link{display:inline-block;margin-bottom:8px;color:var(--ink-soft);font-weight:700;font-size:.95rem}
+.remind{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+@media (max-width:560px){.remind{grid-template-columns:1fr}}
+.remind>div{background:var(--surface);border:1px solid var(--rule);border-top:4px solid var(--ok);border-radius:10px;padding:12px 16px}
+.remind>div+div{border-top-color:var(--analog)}
+.remind strong{font-family:var(--font-display);font-size:1.15rem}
+.remind p{margin:4px 0}
+.sel-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;max-width:720px}
+.sel-grid select{max-width:100%}
+.sel-grid select.ok{border-color:var(--ok);background:var(--ok-tint)}
+.sel-grid select.no{border-color:var(--bad);background:var(--bad-tint)}
+.sel-grid .lbl{font-size:.95rem}
+@media (max-width:560px){.sel-grid{grid-template-columns:1fr}.sel-grid .lbl{margin-top:6px;font-weight:700}}
+.spectrum{max-width:1040px;margin:18px auto 0;padding:0 20px}
+.spec-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.badge{font:800 clamp(.95rem,2.6vw,1.45rem)/1 var(--font-display);padding:12px 16px;border-radius:999px;border:2px solid var(--ink);background:var(--surface);color:var(--ink);white-space:nowrap}
+.badge.b-c{background:var(--ink);color:var(--paper)}
+.badge.b-pd{background:var(--quant);border-color:var(--quant);color:#fff}
+.spec-bar{height:10px;border-radius:5px;margin:16px 0 8px;background:linear-gradient(90deg,var(--ink),var(--analog),var(--quant))}
+.spec-labels{display:flex;justify-content:space-between;gap:8px;font-size:.88rem;color:var(--ink-soft);font-weight:700}
+.factors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.factors.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.factors,.factors.three{grid-template-columns:1fr}}
+.factors>div{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px 16px}
+.factors b{font-family:var(--font-display);font-size:1.05rem}
+.factors p{margin:4px 0 0;font-size:.95rem}
+.timeline{display:grid;gap:12px;margin:14px 0;border-left:3px solid var(--analog);padding-left:16px}
+.timeline>div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:baseline}
+.timeline .yr{font:800 1.15rem var(--font-display);color:var(--analog)}
+.timeline p{margin:0}
+.ccq{padding:16px;display:grid;gap:10px;justify-items:start}
+.ccq .seg{flex-wrap:wrap;max-width:100%}
+.ccout{border-top:1px solid var(--rule);padding:16px}
+.ccout p{margin:4px 0}
+.ccbadge{display:inline-block;font:800 1.6rem/1 var(--font-display);background:var(--ink);color:var(--paper);border-radius:999px;padding:10px 20px;margin:0 0 8px!important}
+.tasl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}
+@media (max-width:560px){.tasl{grid-template-columns:1fr}}
+.attr{font-size:1.05rem;background:var(--chip);border-radius:8px;padding:10px 12px;margin:0}
+.sort .why:not([hidden]){display:block;font-size:.88rem;color:var(--ink-soft);margin-top:4px}
+/* packets lesson additions */
+.hero canvas{height:260px}
+.problems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+@media (max-width:560px){.problems{grid-template-columns:1fr}}
+.problems>div{background:var(--surface);border:1px solid var(--rule);border-left:5px solid var(--sample);border-radius:10px;padding:10px 14px}
+.problems b{font-family:var(--font-display);font-size:1.05rem}
+.problems p{margin:2px 0 0;font-size:.95rem}
+ol.steps{padding-left:1.3em}
+ol.steps li{margin:4px 0}
+.hdr{max-width:520px;margin:16px 0;border:2px solid var(--ink);border-radius:10px;overflow:hidden;font-size:.95rem}
+.hrow{display:grid;grid-template-columns:1fr 1fr}
+.hrow span{padding:10px 12px;background:var(--quant-tint);border-bottom:1px solid var(--rule);display:flex;flex-direction:column;font-weight:700}
+.hrow span+span{border-left:1px solid var(--rule)}
+.hrow i{font-style:normal;font-weight:400;font-size:.82rem;color:var(--ink-soft);font-family:var(--font-mono)}
+.hrow.data{grid-template-columns:1fr}
+.hrow.data span{background:var(--surface);border-bottom:0;padding:16px 12px;color:var(--ink-soft)}
+.hs{margin:14px 0;display:flex;flex-direction:column;gap:8px;max-width:640px}
+.hs-row{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;gap:10px;align-items:center;font-size:.93rem}
+.who-l,.who-r{font-weight:700;font-size:.8rem;color:var(--ink-soft)}
+.who-r{text-align:right}
+.arrow{padding:6px 12px;border-radius:6px;background:var(--chip);text-align:center}
+.arrow.r::after{content:" →";font-weight:700;color:var(--quant)}
+.arrow.l::before{content:"← ";font-weight:700;color:var(--quant)}
+.stack{display:flex;flex-direction:column;gap:6px;margin:14px 0;max-width:640px}
+.lyr{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--rule);border-left-width:6px}
+.lyr b{font-family:var(--font-display)}
+.lyr span{font-size:.93rem}
+.lyr.l1{border-left-color:var(--analog)}
+.lyr.l2{border-left-color:var(--quant)}
+.lyr.l3{border-left-color:var(--sample)}
+.lyr.l4{border-left-color:var(--ink-soft)}
+@media (max-width:560px){.lyr{grid-template-columns:1fr;gap:2px}}
+.cs-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px 12px}
+@media (max-width:640px){.cs-grid{grid-template-columns:1fr}}
+.cs-col{background:var(--chip);border-radius:10px;padding:10px 12px;font-family:var(--font-mono);font-size:.84rem;min-width:0}
+.cs-col .ttl{font-family:var(--font-body);font-weight:700;margin-bottom:4px}
+.cs-line{display:grid;grid-template-columns:3ch minmax(0,1fr) auto;gap:10px;white-space:pre}
+.cs-line.sum{border-top:2px solid var(--rule);margin-top:4px;padding-top:4px;font-weight:700}
+.cs-line .diff{color:var(--bad);font-weight:700}
+.sim canvas{height:250px}
+.tray{padding:10px 16px;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:8px}
+.trow{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;align-items:center}
+.tl{font-weight:700;font-size:.85rem;color:var(--ink-soft)}
+.cells{display:flex;flex-wrap:wrap;gap:4px;min-height:28px;align-items:center}
+.cell{font:700 .82rem/1.4 var(--font-mono);background:var(--chip);border:1.5px solid var(--rule);border-radius:6px;padding:2px 6px;white-space:pre}
+.cell.ok{background:var(--ok-tint);border-color:var(--ok);color:var(--ok)}
+.cell.bad{background:var(--bad-tint);border-color:var(--bad);color:var(--bad)}
+.cell.drop{text-decoration:line-through;opacity:.65}
+.cell.empty{color:var(--ink-soft);border-style:dashed;background:transparent}
+.cell sup{font-size:.7em;color:var(--ink-soft);margin-right:3px;vertical-align:top}
+.delivered{font:700 1rem/1.4 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);border:1px dashed var(--rule);border-radius:8px;padding:6px 10px}
+.sim-status{font-size:.92rem;color:var(--ink-soft);flex:1 1 220px}
+.controls label.chk input{accent-color:var(--quant);width:18px;height:18px;margin:0}
+.controls label.msg{flex:1 1 260px}
+.controls label.msg input{flex:1;min-width:0;font-family:var(--font-mono)}
+.controls input[type=range]{width:120px}
+.seg.proto button{min-width:64px}
+.recruns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+@media (max-width:560px){.recruns{grid-template-columns:1fr}}
+.recruns>div{background:var(--chip);border-radius:10px;padding:10px 14px}
+.recruns p{margin:4px 0 0;font-size:.92rem}
+.bits-sent{text-align:center;font-size:1.3rem;font-weight:700;margin:4px 0 12px;color:var(--quant);word-spacing:.4em}
+.readers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.readers{grid-template-columns:1fr}}
+.readers>div{background:var(--chip);border-radius:10px;padding:12px 14px}
+.readers p{margin:4px 0 0;font-size:.93rem}
+.readers .big{font:700 1.8rem/1.2 var(--font-mono);margin-top:6px;white-space:pre}
+@media (max-width:560px){.sort .row{flex-wrap:wrap}.sort .row .seg{margin-left:auto}}
+.problems.topos>div{border-left-color:var(--quant)}
+.sim canvas{height:270px}
+.hero canvas{height:280px}
+
+</style>
+</head>
+<body>
+<nav class="progress" aria-label="Lesson progress">
+  <div class="in">
+    <span class="who" id="who">Packets, TCP and UDP</span>
+    <a href="#alone" data-sec="0" aria-label="1: Packets travel alone">1</a>
+    <a href="#checksum" data-sec="1" aria-label="2: Checksums">2</a>
+    <a href="#udp" data-sec="2" aria-label="3: UDP">3</a>
+    <a href="#tcp" data-sec="3" aria-label="4: TCP">4</a>
+    <a href="#choose" data-sec="4" aria-label="5: TCP or UDP">5</a>
+    <a href="#open" data-sec="5" aria-label="6: Open protocols">6</a>
+    <a href="#check" data-sec="6" aria-label="7: Check your understanding">7</a>
+    <a href="#recap-section" class="recap-link">Recap</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-text"><a class="home-link" href="../">AP CSP class home</a></div>
+  <canvas id="hero" aria-label="A message split into numbered packets leaves a star network, travels different paths across the Internet to a ring network, arrives out of order, and is put back in order"></canvas>
+  <div class="hero-text">
+    <h1>Packets go their own way</h1>
+    <p class="lede">Every message you send is chopped into packets that travel the Internet on their own. Some arrive late, some arrive damaged, and some never arrive at all. In this lesson you’ll break messages on purpose, then see how TCP and UDP deal with the mess.</p>
+  </div>
+</header>
+
+<main>
+  <div class="idcard">
+    <label class="field">Your name<input type="text" id="name" autocomplete="name" placeholder="First and last name"></label>
+    <label class="field">Class period<input type="text" id="period" placeholder="e.g. 3"></label>
+    <p>Your work saves in this browser as you go. At the end you’ll download a PDF recap of everything you did and upload it to Canvas.</p>
+  </div>
+
+  <!-- 1 -->
+  <section class="step" id="alone">
+    <div class="step-head"><span class="step-no">1</span><h2>Packets travel alone</h2></div>
+    <p>Last lesson you learned that the <strong>Internet Protocol (IP)</strong> splits a message into packets, and routers forward each packet toward its destination. But IP only delivers packets <em>as best it can</em>. Each packet travels on its own, so:</p>
+    <div class="problems">
+      <div><b>Out of order</b><p>Packets can take different paths, so a later packet can arrive first.</p></div>
+      <div><b>Lost</b><p>A packet can disappear because of a broken link or an overloaded router.</p></div>
+      <div><b>Corrupted</b><p>Interference can flip bits, so the data that arrives isn’t the data that was sent.</p></div>
+      <div><b>Duplicated</b><p>The same packet can arrive twice if it was accidentally sent again.</p></div>
+    </div>
+    <p>A packet’s <strong>header</strong> holds <strong>metadata</strong>, data about the data, like the source and destination IP addresses, that routers use to get it where it’s going. The message itself rides along as the packet’s data.</p>
+    <h3>A network of networks</h3>
+    <p>The Internet connects many smaller local networks, like the one in your home or school. Each local network links its devices in some shape, called its <strong>topology</strong>:</p>
+    <div class="problems topos">
+      <div><b>Star</b><p>Every device connects to one central switch.</p></div>
+      <div><b>Ring</b><p>Devices connect in a loop, and data passes around it.</p></div>
+      <div><b>Bus</b><p>Devices all tap into one shared main cable.</p></div>
+      <div><b>Mesh</b><p>Devices connect to many others, so there are many paths. The Internet’s routers are linked like this.</p></div>
+    </div>
+    <p>A router connects each local network to the Internet. In the simulators, the sender is in one local network and the receiver is in another, with the Internet in between.</p>
+    <h3>Simulator: IP alone</h3>
+    <p>Type a message and send it as packets of 3 characters. Then turn up the trouble and send it again. There’s no protocol here to fix anything: the receiver shows whatever arrives, in the order it arrives. Spaces show up as dots (·) so you can see them.</p>
+    <div class="lab sim" id="simA"></div>
+    <div class="q" data-q="ip_mc"></div>
+    <div class="q" data-q="ip_fr"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>Messages travel as packets, each with metadata in its header. IP routes packets, but they can arrive out of order, corrupted, duplicated, or not at all. Protocols on top of IP, like UDP and TCP, deal with these problems.</p></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="step" id="checksum">
+    <div class="step-head"><span class="step-no">2</span><h2>Catching corruption with a checksum</h2></div>
+    <p>How can a receiver tell that a packet was damaged on the way? The sender adds a <strong>checksum</strong>: a number calculated from the data, sent along with it.</p>
+    <ol class="steps">
+      <li>The sender splits the data into 16-bit chunks (2 characters each) and adds them up. The sum is the checksum.</li>
+      <li>The receiver adds up the chunks it received, using the same method.</li>
+      <li>If the two checksums don’t match, the data was corrupted, and the receiver throws the packet away.</li>
+    </ol>
+    <p>Try it. Change a letter in the received data to corrupt it.</p>
+    <div class="lab">
+      <div class="calc" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <label class="field">Data sent<input type="text" id="csSent" maxlength="8" spellcheck="false" style="font-family:var(--font-mono)"></label>
+        <label class="field">Data received<input type="text" id="csRecv" maxlength="8" spellcheck="false" style="font-family:var(--font-mono)"></label>
+      </div>
+      <div class="cs-grid" id="csOut"></div>
+      <div class="readouts" id="csVerdict"></div>
+    </div>
+    <p class="muted small">Real checksums use a few extra steps, like wrapping any carry back around, but the idea is the same. A checksum can only <em>detect</em> corruption; it can’t fix it.</p>
+    <div class="q" data-q="cs_mc"></div>
+    <div class="q" data-q="cs_swap"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>A checksum is a value computed from the data. The receiver recomputes it; if the values don’t match, the data was corrupted and the packet is discarded. Checksums detect most corruption but can’t repair it, and they can miss some changes.</p></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="step" id="udp">
+    <div class="step-head"><span class="step-no">3</span><h2>UDP: fast and simple</h2></div>
+    <p>The <strong>User Datagram Protocol (UDP)</strong> is a lightweight protocol that runs on top of IP. Inside each IP packet’s data, UDP adds a tiny 8-byte header:</p>
+    <div class="hdr">
+      <div class="hrow"><span>Source port <i>2 bytes</i></span><span>Destination port <i>2 bytes</i></span></div>
+      <div class="hrow"><span>Length <i>2 bytes</i></span><span>Checksum <i>2 bytes</i></span></div>
+      <div class="hrow data"><span>Data</span></div>
+    </div>
+    <ul>
+      <li><strong>Port numbers</strong> say which program the data is for. A computer receives many kinds of traffic at once, like a harbor with many docks: web pages often use port 443, and looking up a website’s address uses port 53.</li>
+      <li><strong>Length</strong> is the size of the segment in bytes. With 16 bits, the largest is 65,535 bytes.</li>
+      <li>The <strong>checksum</strong> catches corrupted data, like the one you just tried.</li>
+    </ul>
+    <p>That’s it. UDP detects corruption, but it does <strong>nothing</strong> about lost, duplicated or out-of-order packets. That’s why people joke that UDP stands for “Unreliable Data Protocol.” In exchange, it’s fast: no setup, no waiting.</p>
+    <div class="q" data-q="port_num"></div>
+    <div class="q" data-q="udp_mc"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>UDP adds ports, a length and a checksum to each packet. It detects corrupted data but doesn’t handle lost or out-of-order packets, so it’s fast but unreliable. It’s used when speed matters more than perfect accuracy.</p></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="step" id="tcp">
+    <div class="step-head"><span class="step-no">4</span><h2>TCP: reliable delivery</h2></div>
+    <p>The <strong>Transmission Control Protocol (TCP)</strong> runs on top of IP and makes delivery reliable. It’s so common that the Internet’s protocols are often called <strong>TCP/IP</strong>. TCP’s header is bigger, 20 to 60 bytes, with ports and a checksum like UDP plus several more fields.</p>
+    <h3>Step 1: Shake hands</h3>
+    <p>Before sending data, the two computers set up a connection with a <strong>three-way handshake</strong>:</p>
+    <div class="hs">
+      <div class="hs-row"><span class="who-l">Sender</span><span class="arrow r">SYN: “Can we talk?”</span><span class="who-r">Receiver</span></div>
+      <div class="hs-row"><span class="who-l">Sender</span><span class="arrow l">SYN-ACK: “Yes, can you hear me?”</span><span class="who-r">Receiver</span></div>
+      <div class="hs-row"><span class="who-l">Sender</span><span class="arrow r">ACK: “Yes. Here comes the data.”</span><span class="who-r">Receiver</span></div>
+    </div>
+    <h3>Step 2: Number and acknowledge every packet</h3>
+    <ul>
+      <li>Each data packet gets a <strong>sequence number</strong>, so the receiver can put packets back in order and spot duplicates.</li>
+      <li>The receiver sends back an <strong>acknowledgment (ACK)</strong> for what it received.</li>
+      <li>When it sends a packet, the sender starts a <strong>timer</strong>. If no ACK comes back before the timer runs out, it assumes the packet was lost and <strong>sends it again</strong>.</li>
+      <li>Corrupted packets fail the checksum and are thrown away, so they get resent too.</li>
+    </ul>
+    <h3>Step 3: Close the connection</h3>
+    <p>When it’s done, either computer sends a <strong>FIN</strong> (finish), and the two exchange ACKs to close the connection.</p>
+    <h3>Simulator: UDP vs. TCP</h3>
+    <p>Send the same message with the same trouble settings using UDP, then TCP. Watch the ACKs travel back and the resends. Compare the result and the time each one takes. Your latest run with each protocol is saved for your recap.</p>
+    <div class="lab sim" id="simB"></div>
+    <div class="q" data-q="sim_rec"></div>
+    <div class="q" data-q="sim_fr"></div>
+    <div class="q" data-q="tcp_lost_mc"></div>
+    <div class="q" data-q="tcp_slow_mc"></div>
+    <div class="q" data-q="tcp_dup_mc"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>TCP makes delivery reliable: a handshake sets up the connection, sequence numbers put packets back in order and catch duplicates, ACKs confirm delivery, and timers trigger resending of lost or corrupted packets. All of that makes TCP slower than UDP.</p></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="step" id="choose">
+    <div class="step-head"><span class="step-no">5</span><h2>Choosing TCP or UDP</h2></div>
+    <div class="remind">
+      <div><strong>TCP</strong><p>Every byte arrives, in order. Use it when the data must be exactly right, even if it takes a little longer.</p></div>
+      <div><strong>UDP</strong><p>Fast, with no waiting for resends. Use it when it’s better to skip a lost packet than to wait for it, like live audio and video.</p></div>
+    </div>
+    <p>Think about a video call. If one packet of your friend’s voice is lost, resending it a second later is useless: the conversation has moved on. A tiny glitch is better than a frozen call.</p>
+    <p class="muted small">Decide which protocol each app would most likely use.</p>
+    <div class="sortq" data-sort="pick"></div>
+    <div class="q" data-q="choose_fr"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>Apps choose the transport protocol that fits: TCP when every bit must arrive correctly, UDP when speed matters more than perfect accuracy.</p></div>
+  </section>
+
+  <!-- 6 -->
+  <section class="step" id="open">
+    <div class="step-head"><span class="step-no">6</span><h2>Protocols are open standards</h2></div>
+    <p>A <strong>protocol</strong> is an agreed-upon set of rules for how computers communicate. Rules only work if both sides follow the <em>same</em> ones. Here’s what happens when they don’t: type two characters, and see how a computer that expects text and a computer that expects a number read the very same bits.</p>
+    <div class="lab">
+      <div class="controls"><label for="hiIn">Two characters to send <input type="text" id="hiIn" maxlength="2" spellcheck="false" style="width:90px;font-family:var(--font-mono)"></label></div>
+      <div id="hiOut" style="padding:0 16px 16px"></div>
+    </div>
+    <div class="q" data-q="hi_num"></div>
+    <p>The fix is a shared rule, like “the first byte says what kind of data follows: 00000000 for a number, 00000001 for text.” When engineers write a rule like that down and others agree to use it, it becomes a <strong>standard</strong>, and any two computers can follow it.</p>
+    <h3>The protocol stack</h3>
+    <p>Internet protocols are built in layers, each relying on the one below:</p>
+    <div class="stack">
+      <div class="lyr l1"><b>Application</b><span>HTTP, the protocol the World Wide Web uses to request and send web pages</span></div>
+      <div class="lyr l2"><b>Transport</b><span>TCP or UDP: reliable or fast delivery</span></div>
+      <div class="lyr l3"><b>Internet</b><span>IP: addresses and routing packets</span></div>
+      <div class="lyr l4"><b>Physical</b><span>Wi-Fi, cellular, copper and fiber: the bits themselves</span></div>
+    </div>
+    <p>The <strong>World Wide Web</strong> is a system of linked pages, programs and files. It uses the Internet, but it isn’t the same thing: email, video calls and games use the Internet too.</p>
+    <h3>Why open matters</h3>
+    <p>The Internet’s protocols are <strong>open</strong>: not owned by any company, and free for anyone to use. You don’t need permission, special hardware or a license fee. You just read the published <strong>specification</strong> and follow it. That’s why any phone, laptop, game console or smart fridge can join the Internet.</p>
+    <p>The inventors of TCP/IP did this on purpose. Vint Cerf, its co-designer, explained: “if we just specify what the protocols would look like and what software you needed to write, anybody who wanted to build a piece of internet would do that and find somebody who would be willing to connect to them. Then the system would grow organically because it didn’t have any central control. And that’s exactly what happened.”</p>
+    <p>Some protocols are <strong>proprietary</strong> instead: owned by one company and kept private. Apple’s iMessage, for example, uses its own protocol, so only Apple’s apps can officially send and receive iMessages.</p>
+    <p>Open standards are maintained by open groups. The <strong>Internet Engineering Task Force (IETF)</strong>, which anyone can join, updates protocols like TCP and IP. The original TCP specification from 1981 was finally replaced in 2022 by a new version that gathered decades of fixes. The languages of the Web are open standards too: HTML, CSS and JavaScript.</p>
+    <div class="q" data-q="open_mc"></div>
+    <div class="q" data-q="stack_mc"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>Protocols are agreed-upon rules for communication. The Internet is built on layers of open, standardized protocols, like HTTP, TCP, UDP and IP, that anyone can use without permission, which let it grow without central control.</p></div>
+  </section>
+
+  <!-- 7 -->
+  <section class="step" id="check">
+    <div class="step-head"><span class="step-no">7</span><h2>Check your understanding</h2></div>
+    <p>These are written in the style of AP CSP exam questions.</p>
+    <div class="q" data-q="ap1"></div>
+    <div class="q" data-q="ap2"></div>
+    <div class="q" data-q="ap3"></div>
+    <div class="q" data-q="ap4"></div>
+    <div class="q" data-q="ap5"></div>
+    <h3>Reflect</h3>
+    <div class="q" data-q="refl"></div>
+  </section>
+
+  <!-- recap -->
+  <section class="step" id="recap-section">
+    <div class="step-head"><span class="step-no">✓</span><h2>Recap and submit</h2></div>
+    <p>Finish every section, then download your PDF and upload it to the Canvas assignment. The PDF includes your answers, your simulator results, and the key ideas from each step, so it doubles as your study notes.</p>
+    <ul class="checklist" id="checklist"></ul>
+    <p id="scoreLine" class="muted"></p>
+    <div class="qrow">
+      <button class="btn big" type="button" id="dlPdf">Download PDF</button>
+      <button class="btn secondary big" type="button" id="printPdf">Print or save as PDF</button>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div id="recap" aria-label="Preview of your recap"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Adapted from Khan Academy’s AP CSP articles on packets, UDP, TCP and open protocols (CSN-1.B, CSN-1.C).</p>
+  <p><a href="../" style="color:inherit">Back to AP CSP class home</a></p>
+  <button class="btn secondary" type="button" id="reset">Erase my answers and start over</button>
+</footer>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- state ---------- */
+const STORE='packets-lesson-v1';
+const DEF_SET=()=>({
+  A:{msg:'MEET ME AT THE GYM AT 3:15',loss:0,corrupt:0,dup:0,paths:false,mode:'ip'},
+  B:{msg:'PIZZA PARTY FRIDAY IN ROOM 12',loss:20,corrupt:10,dup:0,paths:true,mode:'udp'},
+  csSent:'Cats',csRecv:'Cats',hi:'Yo'});
+let S={name:'',period:'',ans:{},set:DEF_SET()};
+try{
+  const raw=localStorage.getItem(STORE);
+  if(raw){const o=JSON.parse(raw); S.name=o.name||''; S.period=o.period||''; S.ans=o.ans||{};
+    const d=DEF_SET(), s=o.set||{}; S.set=Object.assign(d,s); S.set.A=Object.assign(d.A,s.A||{}); S.set.B=Object.assign(DEF_SET().B,s.B||{});}
+}catch(e){}
+let saveT=null;
+function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}},150); updateProgress(); }
+function A(id){ return S.ans[id]||(S.ans[id]={}); }
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+const parseNum=s=>{const v=parseFloat(String(s).replace(/[, ]/g,''));return isFinite(v)?v:null;};
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- questions ---------- */
+const Q={
+  ip_mc:{sec:0,type:'mc',auto:true,prompt:'You send a message as packets using only IP, with no other protocol on top. Which of these is guaranteed?',
+    options:['Every packet arrives.','The packets arrive in the order they were sent.','Each packet is forwarded toward the destination address in its header.','Every packet arrives without errors.'],answer:2,
+    explain:'IP routes each packet toward its destination as best it can, but it doesn’t promise that packets arrive, arrive in order, or arrive undamaged.',hint:'Think about what you saw in the simulator when you turned up the trouble.'},
+  ip_fr:{sec:0,type:'fr',prompt:'In the simulator, turn on different paths and turn up at least one kind of trouble. What did the receiver end up with? Which problem made the message hardest to read, and why?'},
+  cs_mc:{sec:1,type:'mc',auto:true,prompt:'A packet arrives, and the checksum the receiver calculates doesn’t match the checksum in the packet. What does the receiver do?',
+    options:['Fixes the damaged characters using the checksum','Throws the packet away','Accepts the packet anyway','Forwards the packet to a different router'],answer:1,
+    explain:'A mismatch means the data was corrupted. A checksum can detect the problem but not repair it, so the packet is discarded.'},
+  cs_swap:{sec:1,type:'mc',auto:true,prompt:'In the calculator, make the sent data Cats and the received data tsCa, swapping the two 2-character chunks. What happens?',
+    options:['The checksums match, so the receiver doesn’t notice anything is wrong.','The checksums don’t match, so the packet is discarded.','The checksum becomes 0.','The calculator can’t compute a checksum for that data.'],answer:0,
+    explain:'Adding the same chunks in a different order gives the same sum. Simple checksums can miss some errors, which is why real protocols use more careful math.',hint:'Try it in the calculator and compare the two sums.'},
+  port_num:{sec:2,type:'num',auto:true,prompt:'A UDP header uses 2 bytes (16 bits) for each port number. How many different port numbers are possible?',
+    unit:'port numbers',check:v=>v===65536,explain:'16 bits can represent 2¹⁶ = 65,536 different values, so ports are numbered 0 to 65,535.',hint:'Each bit doubles the number of possible values: 2 to the 16th power.'},
+  udp_mc:{sec:2,type:'mc',auto:true,prompt:'Which problem does UDP deal with?',
+    options:['Lost packets','Packets that arrive out of order','Corrupted data','Duplicate packets'],answer:2,
+    explain:'UDP’s checksum detects corrupted data, and the receiver throws that packet away. UDP does nothing about lost, out-of-order or duplicate packets.'},
+  sim_rec:{sec:3,type:'rec',prompt:'Your simulator runs: send the message once with UDP and once with TCP, with at least some lost or corrupted packets.'},
+  sim_fr:{sec:3,type:'fr',prompt:'Compare your UDP and TCP runs. Which one delivered the exact message? Which one finished faster? Explain why, using what each protocol does.'},
+  tcp_lost_mc:{sec:3,type:'mc',auto:true,prompt:'A TCP sender sends packet #5 but never gets an acknowledgment for it. What happens next?',
+    options:['The sender skips #5 and keeps going.','When the sender’s timer runs out, it sends #5 again.','The receiver rebuilds #5 from the checksum.','The connection closes right away.'],answer:1,
+    explain:'TCP assumes a packet with no ACK was lost, and resends it when the timer runs out.'},
+  tcp_slow_mc:{sec:3,type:'mc',auto:true,prompt:'Using TCP, a receiver gets packets in this order: #1, #2, #4, #5, #3. What does it do with the data?',
+    options:['Uses the sequence numbers to put the data in order: 1, 2, 3, 4, 5','Delivers the data in the order it arrived','Throws away #3 because it was late','Throws away all five packets and asks for the whole message again'],answer:0,
+    explain:'Sequence numbers tell the receiver where each packet belongs, so late packets can be put back in place.'},
+  tcp_dup_mc:{sec:3,type:'mc',auto:true,prompt:'A TCP receiver gets packet #6 twice. What is the most likely explanation, and what does the receiver do?',
+    options:['The ACK for #6 was lost, so the sender’s timer ran out and it resent #6. The receiver throws away the extra copy.','The sender wanted #6 to be shown twice. The receiver keeps both.','#6 was corrupted. The receiver keeps both copies to compare them.','The receiver asked for #6 twice. It keeps the second copy.'],answer:0,
+    explain:'If an ACK is lost, the sender can’t tell whether the packet arrived, so it resends. The sequence number shows the receiver it already has that data.'},
+  pick:{sec:4,type:'sort',auto:true,prompt:'TCP or UDP?',labels:[['tcp','TCP'],['udp','UDP']],
+    items:[['A video call with a friend','udp','A late piece of audio or video is useless, so it’s better to skip it than wait.'],
+      ['Downloading an update for an app','tcp','One missing or wrong byte could break the app, so every byte must arrive.'],
+      ['Loading a web page','tcp','The page’s text and code must arrive complete and in order.'],
+      ['Voice chat while playing an online game','udp','Live voice has to keep up with the conversation; resending would add delay.'],
+      ['Uploading your homework PDF to Canvas','tcp','A file with missing pieces won’t open, so it must arrive exactly right.'],
+      ['Sending an email','tcp','The message must arrive complete, and a short delay doesn’t matter.']],
+    good:'All correct. When every byte matters, apps use TCP. When live timing matters more, apps use UDP.',
+    bad:'For the rows in red, ask: would waiting for a resend be better or worse than skipping a lost packet?'},
+  choose_fr:{sec:4,type:'fr',prompt:'Pick an app you use that isn’t in the list above. Would it work better with TCP or UDP? Explain your reasoning.'},
+  hi_num:{sec:5,type:'num',auto:true,prompt:'Type OK into the demo. What number does the computer that expects a number read?',
+    unit:'',check:v=>v===20299,explain:'O is 79 (01001111) and K is 75 (01001011). Read together as one 16-bit number: 79 × 256 + 75 = 20,299.',hint:'Use capital letters O and K, and read the number from the demo.'},
+  open_mc:{sec:5,type:'mc',auto:true,prompt:'Why does it matter that the Internet’s protocols are open?',
+    options:['Open protocols are always faster than proprietary ones.','Anyone can build devices and software that use them without asking permission or paying, so the Internet could grow without central control.','Open protocols prevent all packet loss.','Only one company is allowed to change them, so they never conflict.'],answer:1,
+    explain:'Because the specifications are public and free, anyone can build a piece of the Internet that works with everyone else’s.'},
+  stack_mc:{sec:5,type:'mc',auto:true,prompt:'You load a web page. Which correctly matches each protocol to its job?',
+    options:['HTTP requests the page, TCP makes sure all the data arrives in order, and IP routes each packet.','IP requests the page, HTTP routes each packet, and TCP sends radio waves.','TCP requests the page, IP checks for lost packets, and HTTP routes each packet.','HTTP routes each packet, UDP makes sure all the data arrives, and IP displays the page.'],answer:0,
+    explain:'Each layer relies on the one below: HTTP (application) uses TCP (transport), which uses IP (internet).'},
+  ap1:{sec:6,type:'mc',auto:true,prompt:'Which of the following best describes TCP?',
+    options:['A protocol that routes packets using IP addresses','A protocol that guarantees reliable, in-order delivery by numbering packets, acknowledging them, and resending lost ones','A protocol that sends packets as fast as possible with no checking at all','A language for writing web pages'],answer:1,
+    explain:'TCP adds reliability on top of IP. Routing is IP’s job, and HTML is the language of web pages.'},
+  ap2:{sec:6,type:'mc',auto:true,prompt:'An online racing game sends each car’s position 30 times per second using UDP. Which is the best reason to use UDP here?',
+    options:['UDP guarantees every position update arrives.','A lost position update isn’t worth waiting for, since a newer one arrives a moment later, and UDP doesn’t wait to resend.','UDP is the only protocol that works with games.','UDP encrypts the data so players can’t cheat.'],answer:1,
+    explain:'For live data, a fresh update is better than a late resend. UDP skips the waiting that TCP would add.'},
+  ap3:{sec:6,type:'mc',auto:true,prompt:'Which of the following is NOT true about packets sent over the Internet?',
+    options:['Packets may arrive in a different order than they were sent.','Packets from the same message may take different routes.','Each packet must follow the same route as the packet before it.','Packets include metadata, such as the source and destination addresses.'],answer:2,
+    explain:'Routers forward each packet on its own, so packets from one message can take different routes.'},
+  ap4:{sec:6,type:'mc',auto:true,prompt:'A large file is sent using TCP over a network that loses some packets. Which outcome is most likely?',
+    options:['The file arrives with some pieces missing.','The file arrives complete, but it takes longer because lost packets are resent.','The file never arrives at all.','The file arrives complete and just as fast as on a perfect network.'],answer:1,
+    explain:'TCP resends lost packets, so the data arrives complete. The waiting and resending take extra time.'},
+  ap5:{sec:6,type:'mc',auto:true,prompt:'Which of the following best explains why protocols are essential to the Internet?',
+    options:['They make every connection use fiber-optic cables.','They are agreed-upon rules that let devices made by different companies communicate.','They prevent anyone from creating new kinds of devices.','They store a copy of every web page.'],answer:1,
+    explain:'Shared, open protocols are what let any device, from any maker, talk to any other device on the Internet.'},
+  refl:{sec:6,type:'fr',prompt:'Explain to a friend why a video call might glitch for a moment, but a downloaded file never shows up with a missing piece. Use the words packet, TCP and UDP.'}
+};
+const SECTIONS=['Packets travel alone','Checksums','UDP','TCP','Choosing TCP or UDP','Open protocols','Check your understanding'];
+const ORDER=Object.keys(Q);
+
+function troubled(r){ return r&&(r.loss>0||r.corrupt>0); }
+function isDone(id){
+  const q=Q[id], a=S.ans[id]||{};
+  if(q.type==='fr') return !!(a.value&&a.value.trim().split(/\s+/).length>=3);
+  if(q.type==='rec'){ const r=a.runs||{}; return troubled(r.udp)&&troubled(r.tcp); }
+  return (a.tries||0)>0;
+}
+function resultText(id){
+  const q=Q[id], a=S.ans[id]||{};
+  if(!q.auto) return '';
+  if(!a.tries) return 'Not attempted';
+  if(q.type==='sort') return `${a.score||0} of ${q.items.length} correct`+(a.tries>1?` after ${a.tries} checks`:' on the first check');
+  if(a.correct) return a.tries===1?'Correct on the first try':`Correct after ${a.tries} tries`;
+  return `Not correct yet (${a.tries} ${a.tries===1?'try':'tries'})`;
+}
+function runSummary(x){
+  return `Sent "${x.msg}" with ${x.loss}% lost, ${x.corrupt}% corrupted, ${x.dup}% duplicated${x.paths?', different paths':', one path'}. `+
+    `Received "${x.out}" (${x.exact?'exactly right':'not the original message'}) in ${x.time} s. `+
+    `${x.lost} packets lost, ${x.bad} corrupted, ${x.dups} duplicated`+(x.mode==='tcp'?`, ${x.resent} resent.`:'.');
+}
+function answerText(id){
+  const q=Q[id], a=S.ans[id]||{};
+  if(q.type==='mc') return a.value!=null?q.options[a.value]:'(no answer)';
+  if(q.type==='sort'){ const lab=Object.fromEntries(q.labels); return q.items.map((it,i)=>`${it[0]}: ${lab[(a.value||{})[i]]||'(blank)'}`).join('\n'); }
+  if(q.type==='rec'){ const r=a.runs||{}; return ['udp','tcp'].map(m=>`${m.toUpperCase()}: ${r[m]?runSummary(r[m]):'(no run yet)'}`).join('\n'); }
+  return (a.value!=null&&a.value!=='')?String(a.value):'(no answer)';
+}
+function promptText(id){ return Q[id].prompt; }
+
+/* ---------- question rendering ---------- */
+function feedback(el,a,q){
+  const fb=el.querySelector('.fb'); if(!fb) return;
+  if(!a.tries){fb.textContent='';fb.className='fb';return;}
+  if(a.correct){fb.className='fb ok';fb.textContent='Correct. '+(q.explain||'');}
+  else{fb.className='fb no';fb.textContent='Not quite. '+(q.hint||'Look back at the reading and try again.');}
+}
+function renderMC(el,id,q){
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><div class="opts" role="group" aria-label="${esc(q.prompt)}"></div><div class="qrow"><button class="btn" type="button">Check</button><span class="fb" aria-live="polite"></span></div>`;
+  const box=el.querySelector('.opts'), a=A(id);
+  const paint=()=>{[...box.children].forEach((b,i)=>{b.setAttribute('aria-pressed',a.value===i);b.classList.toggle('right',!!a.correct&&i===q.answer);b.disabled=!!a.correct;}); el.querySelector('.btn').disabled=!!a.correct;};
+  q.options.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.className='opt';b.textContent=o;b.onclick=()=>{a.value=i;paint();save();};box.appendChild(b);});
+  el.querySelector('.btn').onclick=()=>{
+    if(a.value==null){const fb=el.querySelector('.fb');fb.className='fb no';fb.textContent='Choose an answer first.';return;}
+    a.tries=(a.tries||0)+1; a.correct=a.value===q.answer; paint(); feedback(el,a,q); save();
+  };
+  paint(); feedback(el,a,q);
+}
+function renderNum(el,id,q){
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><div class="numwrap"><input type="text" inputmode="numeric" aria-label="${esc(q.prompt)}"><span class="muted">${esc(q.unit||'')}</span></div><div class="qrow"><button class="btn" type="button">Check</button><span class="fb" aria-live="polite"></span></div>`;
+  const inp=el.querySelector('input'), a=A(id); inp.value=a.value||'';
+  const lock=()=>{inp.disabled=!!a.correct;el.querySelector('.btn').disabled=!!a.correct;};
+  inp.oninput=()=>{a.value=inp.value;save();};
+  const go=()=>{ const v=parseNum(inp.value); if(v==null){const fb=el.querySelector('.fb');fb.className='fb no';fb.textContent='Type a number first.';return;}
+    a.tries=(a.tries||0)+1; a.correct=!!q.check(v); lock(); feedback(el,a,q); save(); };
+  el.querySelector('.btn').onclick=go; inp.onkeydown=e=>{if(e.key==='Enter')go();};
+  lock(); feedback(el,a,q);
+}
+function renderFR(el,id,q){
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><textarea aria-label="${esc(q.prompt)}" placeholder="Type your answer"></textarea>`;
+  const t=el.querySelector('textarea'), a=A(id); t.value=a.value||'';
+  t.oninput=()=>{a.value=t.value;save();};
+}
+function renderSelects(el,id,q){
+  const a=A(id); a.value=a.value||{};
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><div class="sel-grid">${q.items.map((it,k)=>`<span class="lbl">${esc(it.label)}</span><select data-k="${k}" aria-label="${esc(it.label)}"><option value="">Choose…</option>${it.options.map(o=>`<option>${esc(o)}</option>`).join('')}</select>`).join('')}</div><div class="qrow"><button class="btn" type="button">Check</button><span class="fb" aria-live="polite"></span></div>`;
+  const sels=[...el.querySelectorAll('select')], fb=el.querySelector('.fb'), btn=el.querySelector('.btn');
+  const paint=()=>{ sels.forEach((s,k)=>{ s.value=a.value[k]||''; s.classList.remove('ok','no'); if(a.tries&&a.value[k]) s.classList.add(a.value[k]===q.items[k].answer?'ok':'no'); s.disabled=!!a.correct; }); btn.disabled=!!a.correct;
+    if(a.tries){ fb.className='fb '+(a.correct?'ok':'no'); fb.textContent=a.correct?'Correct. '+(q.explain||''):'Not quite. Fix the ones outlined in red.'; } };
+  sels.forEach((s,k)=>s.onchange=()=>{a.value[k]=s.value; s.classList.remove('ok','no'); save();});
+  btn.onclick=()=>{ if(sels.some((s,k)=>!a.value[k])){ fb.className='fb no'; fb.textContent='Choose an answer for each one first.'; return; } a.tries=(a.tries||0)+1; a.correct=q.items.every((it,k)=>a.value[k]===it.answer); paint(); save(); };
+  paint();
+}
+function renderSort(root,id,q){
+  const a=A(id); a.value=a.value||{};
+  root.innerHTML=`<div class="sort"></div><div class="qrow"><button class="btn" type="button">Check my answers</button><span class="fb" aria-live="polite"></span></div>`;
+  const list=root.querySelector('.sort'), fb=root.querySelector('.fb');
+  const paint=()=>{
+    [...list.children].forEach((row,i)=>{
+      row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',a.value[i]===b.dataset.v));
+      row.classList.remove('ok','no');
+      const why=row.querySelector('.why'); why.hidden=true;
+      if(a.tries&&a.value[i]){ const ok=a.value[i]===q.items[i][1]; row.classList.add(ok?'ok':'no'); if(ok&&a.correct){ why.hidden=false; } }
+    });
+    if(a.tries){ fb.className='fb '+(a.correct?'ok':'no'); fb.textContent=a.correct?q.good:`${a.score} of ${q.items.length} correct. ${q.bad}`; }
+  };
+  q.items.forEach((it,i)=>{
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML=`<span class="t">${esc(it[0])}<span class="why" hidden>${esc(it[2])}</span></span><span class="seg" role="group" aria-label="${esc(it[0])}">${q.labels.map(([v,l])=>`<button type="button" data-v="${v}">${esc(l)}</button>`).join('')}</span>`;
+    row.querySelectorAll('button').forEach(b=>b.onclick=()=>{a.value[i]=b.dataset.v;paint();save();});
+    list.appendChild(row);
+  });
+  root.querySelector('.btn').onclick=()=>{
+    const n=Object.keys(a.value).length;
+    if(n<q.items.length){fb.className='fb no';fb.textContent=`Answer all ${q.items.length} first (${n} done).`;return;}
+    a.tries=(a.tries||0)+1; a.score=q.items.filter((it,i)=>a.value[i]===it[1]).length; a.correct=a.score===q.items.length; paint(); save();
+  };
+  paint();
+}
+document.querySelectorAll('[data-q]').forEach(el=>{
+  const id=el.dataset.q, q=Q[id];
+  if(q.type==='mc') renderMC(el,id,q);
+  else if(q.type==='num') renderNum(el,id,q);
+  else if(q.type==='fr') renderFR(el,id,q);
+  else if(q.type==='selects') renderSelects(el,id,q);
+  /* rec questions render in the interactive section */
+});
+document.querySelectorAll('[data-sort]').forEach(el=>renderSort(el,el.dataset.sort,Q[el.dataset.sort]));
+/* ---------- rec question ---------- */
+function renderRec(el){
+  const a=A('sim_rec'), r=a.runs||{}, done=isDone('sim_rec');
+  el.innerHTML=`<p class="prompt">${esc(Q.sim_rec.prompt)}</p><div class="recruns">${['udp','tcp'].map(m=>{const x=r[m];
+    return `<div><b>${m.toUpperCase()}</b>${x?`<p>${esc(runSummary(x))}</p>${troubled(x)?'':'<p class="muted small">Turn lost or corrupted above 0% and send again.</p>'}`:'<p class="muted">No run yet.</p>'}</div>`;}).join('')}</div>`+
+    `<p class="fb ${done?'ok':''}">${done?'Both runs saved. Send again any time; your latest run with each protocol is kept.':'Not finished yet.'}</p>`;
+}
+document.querySelectorAll('[data-q="sim_rec"]').forEach(renderRec);
+
+/* ---------- drawing helpers ---------- */
+function cssPal(){const cs=getComputedStyle(document.documentElement);const g=n=>cs.getPropertyValue(n).trim();return{ink:g('--ink'),soft:g('--ink-soft'),rule:g('--rule'),analog:g('--analog'),sample:g('--sample'),quant:g('--quant'),tint:g('--quant-tint'),surface:g('--surface'),chip:g('--chip'),ok:g('--ok'),bad:g('--bad'),paper:g('--paper')};}
+function setup(c){
+  const r=c.getBoundingClientRect(); const w=Math.max(260,r.width), h=r.height||200, d=window.devicePixelRatio||1;
+  c.width=Math.round(w*d); c.height=Math.round(h*d);
+  const x=c.getContext('2d'); x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,w,h); return {x,w,h};
+}
+function rrect(x,X,Y,W,H,r){ x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+W,Y,X+W,Y+H,r); x.arcTo(X+W,Y+H,X,Y+H,r); x.arcTo(X,Y+H,X,Y,r); x.arcTo(X,Y,X+W,Y,r); x.closePath(); }
+function pill(x,cx,cy,label,fill,ink){
+  x.font='700 12px "JetBrains Mono", ui-monospace, monospace';
+  const W=Math.max(26,x.measureText(label).width+12), H=22;
+  rrect(x,cx-W/2,cy-H/2,W,H,5); x.fillStyle=fill; x.fill();
+  x.fillStyle=ink; x.textAlign='center'; x.textBaseline='middle'; x.fillText(label,cx,cy+1); x.textBaseline='alphabetic';
+}
+/* geometry: sender's local network → the Internet (a mesh of routers, three routes) → receiver's local network */
+const TOPO_NAME={star:'Star network',ring:'Ring network',bus:'Bus network'};
+function lan(kind,side,w,cy,regW,gx,gap){
+  /* built in left-side coordinates, mirrored for the right side; path runs host → gateway router */
+  const mx=side<0?(v=>v):(v=>w-v), M=p=>[mx(p[0]),p[1]];
+  const cx=regW*0.5, pcs=[], links=[], hubs=[]; let host, path, ring=null, bus=null;
+  if(kind==='star'){
+    const r=Math.min(regW*0.36,46), hub=[cx+8,cy];
+    host=[hub[0]-r,cy];
+    pcs.push([hub[0]-r*0.45,cy-r*1.15],[hub[0]-r*0.45,cy+r*1.15]);
+    [host,...pcs].forEach(p=>links.push([p,hub])); hubs.push(hub);
+    path=[host,hub,[gx,cy]];
+  } else if(kind==='ring'){
+    const rr=Math.min(regW*0.36,48), c=[cx,cy];
+    host=[c[0]-rr,cy]; const right=[c[0]+rr,cy];
+    pcs.push([c[0],cy-rr],[c[0],cy+rr]); hubs.push(right); ring={c,rr};
+    path=[host]; for(let k=1;k<12;k++){ const a=Math.PI-k*Math.PI/12; path.push([c[0]+rr*Math.cos(a),cy-rr*Math.sin(a)]); }
+    path.push(right,[gx,cy]);
+  } else {
+    const bx=cx+12, g=Math.min(gap,60), px=bx-Math.min(30,regW*0.32);
+    host=[px,cy+g*0.85]; pcs.push([px,cy-g*0.85],[px,cy]);
+    [host,...pcs].forEach(p=>links.push([p,[bx,p[1]]])); bus={x:bx,y1:cy-g,y2:cy+g};
+    path=[host,[bx,host[1]],[bx,cy],[gx,cy]];
+  }
+  return {host:M(host),path:path.map(M),pcs:pcs.map(M),links:links.map(l=>l.map(M)),hubs:hubs.map(M),
+    ring:ring&&{c:M(ring.c),rr:ring.rr},bus:bus&&{x:mx(bus.x),y1:bus.y1,y2:bus.y2},cx:mx(cx),kind};
+}
+function geo(w,h,topo){
+  topo=topo||['star','bus'];
+  const top=24, cy=top+(h-top)/2, gap=Math.min(70,(h-top)*0.3);
+  const regW=Math.max(80,Math.min(210,w*0.24)), GL=[regW+14,cy], GR=[w-regW-14,cy];
+  const x1=GL[0]+(GR[0]-GL[0])*0.33, x2=GL[0]+(GR[0]-GL[0])*0.67;
+  const R={A:[x1,cy-gap],M1:[x1,cy],B:[x1,cy+gap],C:[x2,cy-gap],M2:[x2,cy],D:[x2,cy+gap]};
+  const L=lan(topo[0],-1,w,cy,regW,GL[0],gap), Rt=lan(topo[1],1,w,cy,regW,GR[0],gap);
+  const cores=[[R.A,R.C],[R.M1,R.M2],[R.B,R.D]];
+  const pts=l=>[...L.path.slice(0,-1),GL,...cores[l],GR,...Rt.path.slice(0,-1).reverse()];
+  const mesh=[[GL,R.A],[GL,R.M1],[GL,R.B],[R.A,R.C],[R.M1,R.M2],[R.B,R.D],[R.A,R.M1],[R.M1,R.B],[R.C,R.M2],[R.M2,R.D],[R.A,R.M2],[R.M1,R.D],[R.C,GR],[R.M2,GR],[R.D,GR]];
+  return {mid:cy,gap,top,regW,GL,GR,R,L,Rt,mesh,pts,sx:L.host[0],sy:L.host[1],rx:Rt.host[0],ry:Rt.host[1]};
+}
+function along(pts,p){
+  const segs=[]; let tot=0;
+  for(let i=0;i<pts.length-1;i++){ const L=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]); segs.push(L); tot+=L; }
+  let d=Math.max(0,Math.min(1,p))*tot;
+  for(let i=0;i<segs.length;i++){ if(d<=segs[i]||i===segs.length-1){ const f=segs[i]?Math.min(1,d/segs[i]):0; return [pts[i][0]+(pts[i+1][0]-pts[i][0])*f, pts[i][1]+(pts[i+1][1]-pts[i][1])*f]; } d-=segs[i]; }
+  return pts[pts.length-1];
+}
+function computer(x,p,fill,stroke){
+  rrect(x,p[0]-11,p[1]-9,22,15,3); x.fillStyle=fill; x.fill(); x.lineWidth=2; x.strokeStyle=stroke; x.stroke();
+  x.beginPath(); x.moveTo(p[0],p[1]+6); x.lineTo(p[0],p[1]+10); x.moveTo(p[0]-6,p[1]+10); x.lineTo(p[0]+6,p[1]+10); x.stroke();
+}
+function router(x,p,P,r){ x.beginPath(); x.arc(p[0],p[1],r||7,0,Math.PI*2); x.fillStyle=P.surface; x.fill(); x.lineWidth=2.5; x.strokeStyle=P.soft; x.stroke(); }
+function drawNet(x,w,h,P,labels,topo){
+  const G=geo(w,h,topo), font='700 12px "Atkinson Hyperlegible", system-ui, sans-serif';
+  /* the Internet backdrop */
+  rrect(x,G.regW+2,G.mid-G.gap-22,w-2*G.regW-4,2*G.gap+44,16); x.fillStyle=P.chip; x.fill();
+  x.font=font; x.textAlign='center'; x.fillStyle=P.soft;
+  x.fillText('The Internet',w/2,14);
+  const lbl=(t,cx,y)=>{ const hw=x.measureText(t).width/2+10; x.fillText(t,Math.max(hw,Math.min(w-hw,cx)),y); };
+  lbl(TOPO_NAME[G.L.kind],G.L.cx,14); lbl(TOPO_NAME[G.Rt.kind],G.Rt.cx,14);
+  const line=(a,b)=>{ x.beginPath(); x.moveTo(a[0],a[1]); x.lineTo(b[0],b[1]); x.stroke(); };
+  x.lineWidth=2; x.strokeStyle=P.rule; G.mesh.forEach(([a,b])=>line(a,b));
+  [G.L,G.Rt].forEach((N,k)=>{
+    x.lineWidth=2.5; x.strokeStyle=P.soft;
+    N.links.forEach(([a,b])=>line(a,b));
+    if(N.ring){ x.beginPath(); x.arc(N.ring.c[0],N.ring.c[1],N.ring.rr,0,Math.PI*2); x.stroke(); }
+    if(N.bus){ x.lineWidth=4; line([N.bus.x,N.bus.y1],[N.bus.x,N.bus.y2]); x.fillStyle=P.soft; x.fillRect(N.bus.x-5,N.bus.y1-3,10,4); x.fillRect(N.bus.x-5,N.bus.y2-1,10,4); }
+    x.lineWidth=2.5; line(N.path[N.path.length-2],N.path[N.path.length-1]);
+    N.hubs.forEach(p=>{ rrect(x,p[0]-11,p[1]-6,22,12,3); x.fillStyle=P.soft; x.fill(); });
+    N.pcs.forEach(p=>computer(x,p,P.surface,P.soft));
+    computer(x,N.host,P.quant,P.quant);
+    x.fillStyle=P.ink; x.font=font; x.textAlign='center';
+    const ly=Math.max(N.host[1]+26,...N.pcs.map(p=>p[1]+28),N.ring?N.ring.c[1]+N.ring.rr+22:0); lbl(labels[k],N.host[0],ly);
+  });
+  Object.values(G.R).forEach(p=>router(x,p,P)); router(x,G.GL,P,9); router(x,G.GR,P,9);
+  return G;
+}
+
+/* ---------- hero: numbered packets arrive out of order, then sort ---------- */
+let heroRun=false, heroState=null;
+function newHeroCycle(now){
+  const n=6, ps=[];
+  for(let i=0;i<n;i++){ const lane=Math.floor(Math.random()*3); ps.push({n:i+1,lane,t0:now+i*380,dur:(1700+[300,0,700][lane])*(0.85+Math.random()*0.3)}); }
+  const arr=[...ps].sort((a,b)=>(a.t0+a.dur)-(b.t0+b.dur)); arr.forEach((p,k)=>p.slot=k);
+  const end=Math.max(...ps.map(p=>p.t0+p.dur));
+  heroState={ps,end,sortAt:end+700,next:end+3200};
+}
+function drawHero(now){
+  const c=$('#hero'); const {x,w,h}=setup(c); const P=cssPal();
+  const narrow=w<560, trayW=narrow?Math.min(w-20,360):Math.min(280,w*0.36);
+  const netW=narrow?w:w-trayW-16, netH=narrow?h-70:h;
+  const G=drawNet(x,netW,netH,P,['Sender','Receiver'],['star','ring']);
+  const tx=narrow?(w-trayW)/2:netW+16, ty=narrow?h-30:G.mid, slotW=trayW/6;
+  x.fillStyle=P.soft; x.font='700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; x.textAlign='left';
+  for(let k=0;k<6;k++){ rrect(x,tx+k*slotW+2,ty-15,slotW-4,30,5); x.strokeStyle=P.rule; x.lineWidth=1.5; x.stroke(); }
+  if(!heroState) return;
+  const st=heroState, sortF=Math.max(0,Math.min(1,(now-st.sortAt)/600));
+  x.fillStyle=P.soft; x.textAlign='left';
+  x.fillText(sortF>=1?'Back in order':(now>st.end?'Arrived out of order':'Arriving…'),tx+2,ty-22);
+  st.ps.forEach(p=>{
+    const t=(now-p.t0)/p.dur;
+    if(t<0) return;
+    if(t<1){ const [px,py]=along(G.pts(p.lane),t); pill(x,px,py,String(p.n),P.analog,'#1b1300'); return; }
+    const from=tx+p.slot*slotW+slotW/2, to=tx+(p.n-1)*slotW+slotW/2, e=sortF<.5?2*sortF*sortF:1-Math.pow(-2*sortF+2,2)/2;
+    const lift=p.slot===p.n-1?0:-20*Math.sin(Math.PI*sortF);
+    pill(x,from+(to-from)*e,ty+lift,String(p.n),sortF>=1?P.ok:P.analog,sortF>=1?P.surface:'#1b1300');
+  });
+}
+function heroStatic(){
+  const now=performance.now(); newHeroCycle(now-100000); heroState.sortAt=now-1000; drawHero(now);
+}
+function startHero(){
+  const c=$('#hero');
+  if(reduce){ heroStatic(); return; }
+  const tick=now=>{ if(!heroRun) return; if(!heroState||now>heroState.next) newHeroCycle(now); drawHero(now); requestAnimationFrame(tick); };
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(es=>{ const vis=es.some(e=>e.isIntersecting); if(vis&&!heroRun){ heroRun=true; requestAnimationFrame(tick); } else if(!vis) heroRun=false; }).observe(c);
+  } else { heroRun=true; requestAnimationFrame(tick); }
+}
+
+/* ---------- packet simulator ---------- */
+const CHUNK=3, BASE=1000, LANE_F=[1.35,1,1.75];
+const chunksOf=m=>{ const o=[]; for(let i=0;i<m.length;i+=CHUNK) o.push(m.slice(i,i+CHUNK)); return o; };
+const GARB='#%&?@*';
+function corruptStr(s){ const i=Math.floor(Math.random()*s.length); return s.slice(0,i)+GARB[Math.floor(Math.random()*GARB.length)]+s.slice(i+1); }
+const vis=s=>s.replace(/ /g,'·');
+let SIM_SPEED=1; /* raised only for automated tests */
+
+function makeSim(root,key,modes,topo){
+  const st=S.set[key];
+  if(!modes.includes(st.mode)) st.mode=modes[0];
+  root.innerHTML=`<canvas aria-label="Packets traveling from the sender in a ${TOPO_NAME[topo[0]].toLowerCase()}, across the Internet by one of three routes, to the receiver in a ${TOPO_NAME[topo[1]].toLowerCase()}"></canvas>
+    <div class="tray"><div class="trow"><span class="tl">Sender</span><div class="cells sent"></div></div>
+    <div class="trow"><span class="tl">Receiver</span><div class="cells recv"></div></div>
+    <div class="trow"><span class="tl">Delivered</span><div class="delivered" aria-live="polite"></div></div></div>
+    <div class="controls">${modes.length>1?`<span class="seg proto" role="group" aria-label="Protocol">${modes.map(m=>`<button type="button" data-m="${m}">${m.toUpperCase()}</button>`).join('')}</span>`:''}
+      <label class="msg">Message <input type="text" maxlength="30" spellcheck="false" aria-label="Message to send"></label></div>
+    <div class="controls">
+      <label>Lost <input type="range" min="0" max="40" step="5" data-k="loss"><span class="val"></span></label>
+      <label>Corrupted <input type="range" min="0" max="40" step="5" data-k="corrupt"><span class="val"></span></label>
+      <label>Duplicated <input type="range" min="0" max="40" step="5" data-k="dup"><span class="val"></span></label>
+      <label class="chk"><input type="checkbox"> Different paths</label></div>
+    <div class="controls"><button class="btn" type="button">Send message</button><span class="sim-status" aria-live="polite"></span></div>
+    <div class="readouts"></div>`;
+  const cv=root.querySelector('canvas'), sentEl=root.querySelector('.sent'), recvEl=root.querySelector('.recv'), delEl=root.querySelector('.delivered'),
+    msgIn=root.querySelector('.msg input'), chk=root.querySelector('.chk input'), btn=root.querySelector('.btn'), stat=root.querySelector('.sim-status'), outEl=root.querySelector('.readouts');
+  const ranges=[...root.querySelectorAll('input[type=range]')];
+  msgIn.value=st.msg; chk.checked=!!st.paths;
+  const paintCtl=()=>{ ranges.forEach(r=>{ r.value=st[r.dataset.k]; r.nextElementSibling.textContent=st[r.dataset.k]+'%'; });
+    root.querySelectorAll('.proto button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===st.mode)); };
+  ranges.forEach(r=>r.oninput=()=>{ st[r.dataset.k]=+r.value; paintCtl(); save(); });
+  chk.onchange=()=>{ st.paths=chk.checked; save(); };
+  msgIn.oninput=()=>{ st.msg=msgIn.value.toUpperCase().replace(/[^\x20-\x7E]/g,''); if(msgIn.value!==st.msg){ const p=msgIn.selectionStart; msgIn.value=st.msg; try{msgIn.setSelectionRange(p,p);}catch(e){} } save(); if(!R) idle(); };
+  root.querySelectorAll('.proto button').forEach(b=>b.onclick=()=>{ if(R) return; st.mode=b.dataset.m; paintCtl(); save(); idle(); });
+  paintCtl();
+
+  let R=null; /* current run */
+  const say=t=>{ stat.textContent=t; };
+  const cell=(t,cls,sup)=>`<span class="cell ${cls||''}">${sup!=null?`<sup>${sup}</sup>`:''}${esc(vis(t))}</span>`;
+  function idle(){
+    const ch=chunksOf(st.msg||' ');
+    sentEl.innerHTML=ch.map((c,i)=>cell(c,'',st.mode==='tcp'?i+1:null)).join('');
+    recvEl.innerHTML=st.mode==='tcp'?ch.map((c,i)=>cell('   ','empty',i+1)).join(''):'<span class="muted small">Nothing yet</span>';
+    delEl.textContent='—'; outEl.innerHTML=''; drawSim(performance.now());
+  }
+  function drawSim(now){
+    const {x,w,h}=setup(cv); const P=cssPal();
+    const G=drawNet(x,w,h,P,['Sender','Receiver'],topo);
+    if(!R) return;
+    R.objs.forEach(o=>{
+      const t=(now-o.t0)/o.dur; if(t<0) return;
+      const pts=G.pts(o.lane); const p=o.dir>0?t:1-t; const [px,py]=along(pts,p);
+      let fill=o.kind==='ack'?P.ok:o.kind==='ctl'?P.analog:P.quant, ink=o.kind==='ctl'?'#1b1300':P.surface;
+      if(o.zapped){ fill=P.bad; ink=P.surface; }
+      pill(x,px,py,o.label(o),fill,ink);
+    });
+    R.fx.forEach(f=>{ const a=1-(now-f.t)/700; if(a<=0) return; x.globalAlpha=a; x.strokeStyle=P.bad; x.lineWidth=4; x.beginPath(); x.moveTo(f.x-9,f.y-9); x.lineTo(f.x+9,f.y+9); x.moveTo(f.x+9,f.y-9); x.lineTo(f.x-9,f.y+9); x.stroke();
+      if(f.t2){ x.fillStyle=P.bad; x.font='700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; x.textAlign='center'; x.fillText(f.t2,f.x,f.y-16); } x.globalAlpha=1; });
+  }
+  function launch(o){
+    const r=R; o.t0=r.now+(o.delay||0)/SIM_SPEED; delete o.delay;
+    o.lane=st.paths?Math.floor(Math.random()*3):1;
+    o.dur=BASE*(st.paths?LANE_F[o.lane]*(0.85+Math.random()*0.3):1)/SIM_SPEED;
+    if(o.kind!=='ctl'){
+      if(Math.random()*100<st.loss) o.fate='lost'; else if(o.kind==='data'&&Math.random()*100<st.corrupt) o.fate='corrupt'; else o.fate='ok';
+    } else o.fate='ok';
+    r.objs.push(o);
+    if(o.kind==='data'&&!o.isDup&&Math.random()*100<st.dup){ r.stats.dups++; launch(Object.assign({},o,{isDup:true,delay:(150+Math.random()*350),zapped:false,fate:undefined})); }
+  }
+  function at(ms,fn){ R.events.push({at:R.now+ms/SIM_SPEED,fn}); }
+  function paintSent(){
+    sentEl.innerHTML=R.ch.map((c,i)=>{ const s=R.sendState[i]; return cell(c,s==='acked'?'ok':s==='resent'?'bad':'',R.mode==='tcp'?i+1:null); }).join('');
+  }
+  function paintRecv(){
+    if(R.mode==='tcp') recvEl.innerHTML=R.ch.map((c,i)=>R.buf[i]!=null?cell(R.buf[i],'ok',i+1):cell('   ','empty',i+1)).join('');
+    else recvEl.innerHTML=R.arr.length?R.arr.map(a=>cell(a.t,a.drop?'bad drop':a.bad?'bad':'')).join(''):'<span class="muted small">Nothing yet</span>';
+    delEl.textContent=vis(current())||'—';
+  }
+  function current(){
+    if(R.mode==='tcp'){ let s=''; for(let i=0;i<R.ch.length&&R.buf[i]!=null;i++) s+=R.buf[i]; return s; }
+    return R.arr.filter(a=>!a.drop).map(a=>a.t).join('');
+  }
+  function arrive(o){
+    const r=R, G=geo(cv.getBoundingClientRect().width,cv.getBoundingClientRect().height,topo);
+    if(o.kind==='ctl'||o.kind==='ack'){ o.onArrive&&o.onArrive(); return; }
+    const i=o.seq, txt=o.zapped?o.bad:r.ch[i];
+    r.order.push(i);
+    if(r.mode==='ip'){ r.arr.push({t:txt,bad:o.zapped}); if(o.zapped) r.stats.bad++; }
+    else if(r.mode==='udp'){
+      if(o.zapped){ r.stats.bad++; r.arr.push({t:txt,drop:true}); r.fx.push({x:G.rx,y:G.ry,t:r.now,t2:'checksum ✗'}); say(`Checksum didn’t match: packet “${r.ch[i]}” thrown away.`); }
+      else r.arr.push({t:txt});
+    } else {
+      if(o.zapped){ r.stats.bad++; r.fx.push({x:G.rx,y:G.ry,t:r.now,t2:'checksum ✗'}); say(`#${i+1} failed its checksum and was thrown away. No ACK is sent.`); }
+      else {
+        if(r.buf[i]!=null){ say(`Duplicate #${i+1} thrown away. The receiver ACKs it again.`); }
+        else { r.buf[i]=txt; const exp=r.buf.findIndex(v=>v==null); if(exp>=0&&exp<i) say(`#${i+1} arrived before #${exp+1}. The sequence number shows where it goes.`); }
+        launch({kind:'ack',dir:-1,seq:i,label:()=>`ACK ${i+1}`,onArrive:()=>gotAck(i)});
+      }
+    }
+    paintRecv();
+  }
+  function gotAck(i){
+    const r=R; if(r.sendState[i]==='acked') return;
+    r.sendState[i]='acked'; r.timers[i]=null; paintSent();
+    if(r.sendState.every(s=>s==='acked')&&!r.closing){ r.closing=true; say('Every packet acknowledged. Closing with FIN.');
+      launch({kind:'ctl',dir:1,label:()=>'FIN',onArrive:()=>launch({kind:'ctl',dir:-1,label:()=>'ACK+FIN',onArrive:()=>launch({kind:'ctl',dir:1,label:()=>'ACK',onArrive:()=>{ r.closed=true; }})})}); }
+  }
+  function sendData(i,resend){
+    const r=R; r.stats.sent++;
+    if(resend){ r.stats.resent++; r.sendState[i]='resent'; paintSent(); say(`Timer ran out for #${i+1}: sending it again.`); }
+    else if(r.sendState[i]!=='acked') r.sendState[i]='sent';
+    launch({kind:'data',dir:1,seq:i,label:q=>(r.mode==='tcp'?`${i+1} `:'')+(q.zapped?q.bad:r.ch[i])});
+    if(r.mode==='tcp'){ const timeout=BASE*(st.paths?LANE_F[2]*1.15:1)*2+500; r.timers[i]=r.now+timeout/SIM_SPEED; }
+  }
+  function finish(){
+    const r=R; const out=current(); const time=((r.now-r.start)*SIM_SPEED/1000).toFixed(1);
+    const lost=r.stats.lost, exact=out===r.msg;
+    const ooo=r.order.some((v,k)=>k>0&&v<r.order[k-1]);
+    outEl.innerHTML=[`<span class="chip">Packets sent: ${r.stats.sent}</span>`,
+      `<span class="chip ${lost?'bad':''}">Lost: ${lost}</span>`,`<span class="chip ${r.stats.bad?'bad':''}">Corrupted: ${r.stats.bad}</span>`,
+      `<span class="chip ${r.stats.dups?'bad':''}">Duplicated: ${r.stats.dups}</span>`,
+      r.mode==='tcp'?`<span class="chip">Resent: ${r.stats.resent}</span>`:'',
+      `<span class="chip ${ooo?'bad':''}">${ooo?'Arrived out of order':'Arrived in order'}</span>`,
+      `<span class="chip">Time: ${time} s</span>`,
+      `<span class="chip ${exact?'ok':'bad'}">${exact?'Message exactly right':'Message not right'}</span>`].join('');
+    say(r.mode==='tcp'?'Connection closed. Every byte arrived, in order.':exact?'Done. This time the message survived.':'Done. The receiver got a damaged message.');
+    if(r.mode!=='ip'){
+      const a=A('sim_rec'); a.runs=a.runs||{};
+      a.runs[r.mode]={mode:r.mode,msg:r.msg,loss:st.loss,corrupt:st.corrupt,dup:st.dup,paths:!!st.paths,out,exact,time,lost,bad:r.stats.bad,dups:r.stats.dups,resent:r.stats.resent};
+      document.querySelectorAll('[data-q="sim_rec"]').forEach(renderRec); save();
+    }
+    R=null; btn.disabled=false; root.querySelectorAll('.proto button').forEach(b=>b.disabled=false); msgIn.disabled=false;
+    drawSim(performance.now());
+  }
+  function step(now){
+    const r=R; if(!r) return; r.now=now;
+    r.events.sort((a,b)=>a.at-b.at);
+    while(r.events.length&&r.events[0].at<=now) r.events.shift().fn();
+    const G=geo(cv.getBoundingClientRect().width,cv.getBoundingClientRect().height,topo);
+    const landed=[];
+    r.objs=r.objs.filter(o=>{
+      const t=(now-o.t0)/o.dur; if(t<0) return true;
+      if(o.fate==='lost'&&t>=0.5){ const [px,py]=along(G.pts(o.lane),o.dir>0?0.5:0.5); r.fx.push({x:px,y:py,t:now,t2:'lost'}); r.stats.lost++;
+        if(o.kind==='ack') say(`ACK ${o.seq+1} was lost on the way back.`); else say(r.mode==='tcp'?`#${o.seq+1} was lost. The sender is waiting for its timer.`:'A packet was lost.'); return false; }
+      if(o.fate==='corrupt'&&t>=0.5&&!o.zapped){ o.zapped=true; o.bad=corruptStr(r.ch[o.seq]); }
+      if(t>=1){ landed.push(o); return false; }
+      return true;
+    });
+    landed.forEach(arrive);
+    r.fx=r.fx.filter(f=>now-f.t<700);
+    if(r.mode==='tcp') r.timers.forEach((tm,i)=>{ if(tm!=null&&now>=tm&&r.sendState[i]!=='acked'){ r.timers[i]=null; sendData(i,true); } });
+    drawSim(now);
+    const doneNow=r.mode==='tcp'?r.closed:(r.launched&&!r.objs.length&&!r.events.length);
+    if(doneNow&&!r.fx.length){ finish(); return; }
+    requestAnimationFrame(step);
+  }
+  btn.onclick=()=>{
+    if(R) return;
+    const msg=(st.msg||'').trim()?st.msg:'HELLO'; if(!st.msg.trim()){ st.msg=msg; msgIn.value=msg; }
+    const now=performance.now();
+    R={mode:st.mode,msg,ch:chunksOf(msg),now,start:now,objs:[],fx:[],events:[],arr:[],order:[],buf:[],timers:[],sendState:[],stats:{sent:0,lost:0,bad:0,dups:0,resent:0},launched:false};
+    R.sendState=R.ch.map(()=> 'wait');
+    btn.disabled=true; msgIn.disabled=true; root.querySelectorAll('.proto button').forEach(b=>b.disabled=true);
+    outEl.innerHTML=''; paintSent(); paintRecv();
+    const sendAll=()=>{ R.ch.forEach((c,i)=>at(i*320,()=>{ sendData(i,false); if(i===R.ch.length-1) R.launched=true; })); };
+    if(R.mode==='tcp'){
+      say('Handshake: SYN');
+      launch({kind:'ctl',dir:1,label:()=>'SYN',onArrive:()=>{ say('Handshake: SYN-ACK'); launch({kind:'ctl',dir:-1,label:()=>'SYN-ACK',onArrive:()=>{ say('Handshake: ACK. Sending data.'); launch({kind:'ctl',dir:1,label:()=>'ACK'}); sendAll(); }}); }});
+    } else { say(R.mode==='udp'?'Sending with UDP: no handshake, no waiting.':'Sending packets with IP only.'); sendAll(); }
+    requestAnimationFrame(step);
+  };
+  idle();
+  return {redraw:()=>{ if(!R) drawSim(performance.now()); }};
+}
+
+/* ---------- checksum calculator ---------- */
+const bin=(n,b)=>n.toString(2).padStart(b,'0');
+function csChunks(s){ const o=[]; for(let i=0;i<s.length;i+=2){ const a=s.charCodeAt(i)&255, b=i+1<s.length?s.charCodeAt(i+1)&255:0; o.push({t:s.slice(i,i+2),v:a*256+b}); } return o; }
+function updCS(){
+  const s=S.set.csSent, r=S.set.csRecv, A1=csChunks(s), B1=csChunks(r);
+  const sum=a=>a.reduce((t,c)=>t+c.v,0), sa=sum(A1), sb=sum(B1);
+  const col=(ttl,arr,tot,other)=>`<div class="cs-col"><div class="ttl">${ttl}</div>${arr.map((c,k)=>{ const d=other[k]&&other[k].v!==c.v||!other[k];
+    return `<div class="cs-line"><span>${esc(vis(c.t.padEnd(2,' ')))}</span><span>${bin(c.v,16).replace(/^(.{8})/,'$1 ')}</span><span class="${d?'diff':''}">${fmt(c.v)}</span></div>`; }).join('')||'<div class="muted">No data</div>'}
+    <div class="cs-line sum"><span>Σ</span><span>${bin(tot,16)}</span><span>${fmt(tot)}</span></div></div>`;
+  $('#csOut').innerHTML=col('Sender’s checksum',A1,sa,B1)+col('Receiver’s checksum',B1,sb,A1);
+  $('#csVerdict').innerHTML=sa===sb?`<span class="chip ok">Checksums match (${fmt(sa)}): packet accepted</span>${s!==r?'<span class="chip bad">But the data is different!</span>':''}`
+    :`<span class="chip bad">Checksums don’t match (${fmt(sa)} ≠ ${fmt(sb)}): packet thrown away</span>`;
+}
+function initCS(){
+  const a=$('#csSent'), b=$('#csRecv'); a.value=S.set.csSent; b.value=S.set.csRecv;
+  const clip=v=>v.replace(/[^\x20-\x7E]/g,'').slice(0,8);
+  a.oninput=()=>{ S.set.csSent=clip(a.value); save(); updCS(); };
+  b.oninput=()=>{ S.set.csRecv=clip(b.value); save(); updCS(); };
+  updCS();
+}
+
+/* ---------- same bits, two protocols ---------- */
+function updHi(){
+  const s=S.set.hi||''; const out=$('#hiOut');
+  if(s.length<2||/[^\x20-\x7E]/.test(s)){ out.innerHTML='<p class="muted">Type exactly two keyboard characters, like letters or digits.</p>'; return; }
+  const c1=s.charCodeAt(0), c2=s.charCodeAt(1);
+  out.innerHTML=`<div class="bits-sent"><span class="mono">${bin(c1,8)}</span> <span class="mono">${bin(c2,8)}</span></div>
+    <div class="readers"><div><b>Computer expecting text</b><p>Each byte is a character code: ${c1} and ${c2}.</p><p class="big">${esc(vis(s))}</p></div>
+    <div><b>Computer expecting a 16-bit number</b><p>All 16 bits are one binary number.</p><p class="big">${fmt(c1*256+c2)}</p></div></div>`;
+}
+function initHi(){ const i=$('#hiIn'); i.value=S.set.hi; i.oninput=()=>{ S.set.hi=i.value.slice(0,2); save(); updHi(); }; updHi(); }
+
+/* ---------- identity + progress ---------- */
+const nameEl=$('#name'), perEl=$('#period');
+nameEl.value=S.name; perEl.value=S.period;
+nameEl.oninput=()=>{S.name=nameEl.value;save();};
+perEl.oninput=()=>{S.period=perEl.value;save();};
+function secDone(i){ return ORDER.filter(id=>Q[id].sec===i).every(isDone); }
+function scoreInfo(){ const auto=ORDER.filter(id=>Q[id].auto); return {n:auto.filter(id=>(S.ans[id]||{}).correct).length,total:auto.length}; }
+function updateProgress(){
+  $('#who').textContent=S.name.trim()?`${S.name.trim()}${S.period.trim()?' · Period '+S.period.trim():''}`:'Packets, TCP and UDP';
+  document.querySelectorAll('.progress a[data-sec]').forEach(a=>a.classList.toggle('done',secDone(+a.dataset.sec)));
+  $('#checklist').innerHTML=SECTIONS.map((s,i)=>`<li class="${secDone(i)?'done':''}"><span class="mark">${secDone(i)?'✓':i+1}</span>${esc(s)}${secDone(i)?'':' <span class="muted small">(not finished)</span>'}</li>`).join('');
+  const sc=scoreInfo(); $('#scoreLine').textContent=`Auto-checked questions correct: ${sc.n} of ${sc.total}.`;
+}
+
+
+
+/* ---------- recap ---------- */
+const KEY_IDEAS=[
+  'Messages travel as packets. Each packet has a header with metadata, such as the source and destination IP addresses, plus a piece of the data. IP routes packets as best it can, but they can arrive out of order, corrupted, duplicated, or not at all.',
+  'A checksum is a value computed from the data and sent with it. The receiver recomputes it; if they don\u2019t match, the data was corrupted and the packet is thrown away. Checksums detect errors but can\u2019t fix them.',
+  'UDP adds port numbers, a length and a checksum. It detects corrupted data, but it doesn\u2019t handle lost, duplicated or out-of-order packets. It\u2019s fast but unreliable.',
+  'TCP makes delivery reliable: a three-way handshake (SYN, SYN-ACK, ACK) opens the connection, sequence numbers put packets in order and catch duplicates, ACKs confirm delivery, timers trigger resending, and FIN closes the connection. It is slower than UDP.',
+  'Apps choose: TCP when every byte must be right (web pages, files, email), UDP when speed matters more than perfection (video calls, live voice, game updates).',
+  'Protocols are agreed-upon rules for communication. The Internet is built from layers of open protocols, like HTTP, TCP, UDP and IP, that anyone can use without permission, which let it grow without central control.'
+];
+function qa(id){ return {type:'qa',p:promptText(id),a:answerText(id),r:resultText(id)}; }
+function buildBlocks(){
+  const B=[{type:'ideas'}];
+  SECTIONS.forEach((title,i)=>{ B.push({type:'h',t:`${i+1}. ${title}`}); ORDER.filter(id=>Q[id].sec===i).forEach(id=>B.push(qa(id))); });
+  return B;
+}
+function renderRecap(B){
+  const sc=scoreInfo(), d=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  let h=`<h4>Packets, TCP and UDP</h4><div>${esc(S.name.trim()||'(name missing)')}${S.period.trim()?' · Period '+esc(S.period.trim()):''} · ${d}</div><div class="cap">Auto-checked questions correct: ${sc.n} of ${sc.total}</div>`;
+  B.forEach(b=>{
+    if(b.type==='ideas') h+=`<h5>Key ideas</h5><ul>${KEY_IDEAS.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`;
+    else if(b.type==='h') h+=`<h5>${esc(b.t)}</h5>`;
+    else h+=`<div class="qa"><div class="p">${esc(b.p)}</div><div class="a">${esc(b.a)}</div>${b.r?`<div class="r">${esc(b.r)}</div>`:''}</div>`;
+  });
+  $('#recap').innerHTML=h;
+}
+
+const SUPS={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9'};
+const clean=s=>String(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+[...m].map(c=>SUPS[c]).join('')).replace(/↔/g,'<->').replace(/⅔/g,'2/3').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—−]/g,'-').replace(/×/g,'x').replace(/÷/g,'/').replace(/…/g,'...').replace(/→/g,'->').replace(/←/g,'<-').replace(/Σ/g,'Sum').replace(/≠/g,'!=').replace(/␣/g,'space').replace(/·/g,'-').replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g,'');
+function buildPDF(B){
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'pt',format:'letter'});
+  const W=612,H=792,M=54,CW=W-2*M; let y=M;
+  const need=hh=>{ if(y+hh>H-M){ doc.addPage(); y=M; } };
+  const txt=(s,{size=10.5,bold=false,color=[24,35,61],indent=0,gap=3}={})=>{
+    doc.setFont('helvetica',bold?'bold':'normal'); doc.setFontSize(size); doc.setTextColor(...color);
+    const lh=size*1.38;
+    clean(s).split('\n').forEach(par=>{ doc.splitTextToSize(par||' ',CW-indent).forEach(ln=>{ need(lh); doc.text(ln,M+indent,y+size); y+=lh; }); });
+    y+=gap;
+  };
+  const rule=()=>{ need(10); doc.setDrawColor(195,207,223); doc.setLineWidth(.8); doc.line(M,y+4,W-M,y+4); y+=12; };
+  const sc=scoreInfo(), d=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  txt('Packets, TCP and UDP',{size:20,bold:true,gap:2});
+  txt(`${S.name.trim()}${S.period.trim()?'   |   Period '+S.period.trim():''}   |   ${d}`,{size:11,gap:1});
+  txt(`Auto-checked questions correct: ${sc.n} of ${sc.total}`,{size:10,color:[74,88,120],gap:6});
+  B.forEach(b=>{
+    if(b.type==='ideas'){ rule(); txt('Key ideas',{size:13,bold:true,gap:4}); KEY_IDEAS.forEach(k=>txt('-  '+k,{indent:8,gap:4})); }
+    else if(b.type==='h'){ y+=6; rule(); txt(b.t,{size:13,bold:true,gap:4}); }
+    else if(b.type==='img'){ const iw=b.pw||170, ih=b.ph||170; need(ih+24); doc.addImage(b.src,b.src.startsWith('data:image/jpeg')?'JPEG':'PNG',M,y,iw,ih); y+=ih+4; txt(b.cap,{size:9,color:[74,88,120],gap:6}); }
+    else { txt(b.p,{bold:true,gap:1}); txt(b.a,{indent:12,gap:b.r?1:6}); if(b.r) txt(b.r,{indent:12,size:9,color:[74,88,120],gap:6}); }
+  });
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(120,130,150); doc.text(clean(`${S.name.trim()} - Packets, TCP and UDP - page ${i} of ${n}`),M,H-28); }
+  return doc;
+}
+const status=s=>{$('#status').textContent=s;};
+const dlCap=(window.claude&&typeof window.claude.use==='function')?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+function needName(){ if(S.name.trim()) return false; status('Add your name at the top of the page first.'); nameEl.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'}); setTimeout(()=>nameEl.focus({preventScroll:true}),400); return true; }
+$('#dlPdf').onclick=async()=>{
+  if(needName()) return;
+  const B=buildBlocks(); renderRecap(B);
+  if(!window.jspdf){ status('The PDF tool didn’t load. Use “Print or save as PDF” instead.'); return; }
+  let doc; try{ doc=buildPDF(B); }catch(e){ status('Something went wrong building the PDF. Use “Print or save as PDF” instead.'); return; }
+  const fname=(S.name.trim().replace(/[^\w\- ]+/g,'').replace(/\s+/g,'_')||'student')+'_Packets_TCP_UDP.pdf';
+  status('Preparing your PDF…');
+  const dl=await dlCap;
+  if(dl){
+    try{ await dl.save({filename:fname,data:doc.output('blob')}); status('Saved. Upload the PDF to your Canvas assignment.'); return; }
+    catch(e){ const c=e&&e.code; if(c==='declined'){status('Download canceled. Click Download PDF to try again.');return;} if(c==='rate_limited'){status('A save prompt is already open.');return;} }
+  }
+  try{ doc.save(fname); status('Your PDF should be in your downloads. If nothing appeared, use “Print or save as PDF.”'); }
+  catch(e){ status('Downloading isn’t available here. Use “Print or save as PDF” instead.'); }
+};
+$('#printPdf').onclick=async()=>{
+  if(needName()) return;
+  renderRecap(buildBlocks());
+  await Promise.all([...document.querySelectorAll('#recap img')].map(i=>i.decode?i.decode().catch(()=>{}):null));
+  try{ window.print(); status('In the print window, choose “Save as PDF” as the destination.'); }
+  catch(e){ status('Printing isn’t available here. Use Download PDF instead.'); }
+};
+let resetArmed=false;
+$('#reset').onclick=()=>{
+  if(!resetArmed){ resetArmed=true; $('#reset').textContent='Click again to erase everything'; setTimeout(()=>{resetArmed=false;$('#reset').textContent='Erase my answers and start over';},4000); return; }
+  try{localStorage.removeItem(STORE);}catch(e){} location.reload();
+};
+
+/* ---------- init ---------- */
+const simA=makeSim($('#simA'),'A',['ip'],['star','bus']);
+const simB=makeSim($('#simB'),'B',['udp','tcp'],['ring','star']);
+initCS(); initHi();
+updateProgress(); startHero();
+if('IntersectionObserver' in window){ new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)) renderRecap(buildBlocks()); },{rootMargin:'200px'}).observe($('#recap-section')); }
+else renderRecap(buildBlocks());
+const redrawAll=()=>{ simA.redraw(); simB.redraw(); if(!heroRun) (reduce?heroStatic():drawHero(performance.now())); };
+let rt=null, lastW=innerWidth; window.addEventListener('resize',()=>{ if(innerWidth===lastW) return; lastW=innerWidth; clearTimeout(rt); rt=setTimeout(redrawAll,150); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redrawAll);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(redrawAll);
+window.__pkTest={speed:v=>{SIM_SPEED=v;}};
+})();
+</script>
+</body>
+</html>
