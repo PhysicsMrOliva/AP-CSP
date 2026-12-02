@@ -1508,16 +1508,17 @@ function parseLog(text) {
   let step = null, test = null, field = null;
   text.replace(/\r/g, '').replace(/ /g, ' ').split('\n').forEach(raw => {
     let m;
-    if (/^\s*Dice Roller testing log/.test(raw)) { out.ok = true; return; }
-    if (!test && (m = /^Name: (.*)$/.exec(raw))) { const n = m[1].trim(); if (n && n !== '(not entered)') out.name = n; return; }
-    if ((m = /^== Step (\d+): /.exec(raw))) {
+    if (/^\s*Dice Roller testing log/i.test(raw)) { out.ok = true; return; }
+    if (/Page \d+ of \d+\s*$/.test(raw)) return; /* footer line when the log was copied out of a PDF */
+    if (!test && (m = /^\s*Name: (.*)$/.exec(raw))) { const n = m[1].trim(); if (n && n !== '(not entered)') out.name = n; return; }
+    if ((m = /^\s*(?:== )?Step (\d+): /.exec(raw))) {
       step = STEPS[+m[1] - 1] || null; test = null; field = null;
       const d = /\[done(?: (.+?))?\]/.exec(raw);
       if (step && d) out.done[step.id] = parseStamp(d[1]) || Date.now();
       return;
     }
-    if (step && !test && (m = /^Chunks shown: (\d+) of/.exec(raw))) { out.reveal[step.id] = +m[1] + (/tests unlocked/.test(raw) ? 1 : 0); return; }
-    if (step && (m = /^Test (\d+): /.exec(raw))) {
+    if (step && !test && (m = /^\s*Chunks shown: (\d+) of/.exec(raw))) { out.reveal[step.id] = +m[1] + (/tests unlocked/.test(raw) ? 1 : 0); return; }
+    if (step && (m = /^\s*Test (\d+): /.exec(raw))) {
       const t = step.tests[+m[1] - 1]; field = null;
       test = t ? (out.tests[t.id] = { p: '', a: '', at: null }) : null;
       const e = /\(last edited (.+?)\)\s*$/.exec(raw);
@@ -1526,15 +1527,16 @@ function parseLog(text) {
     }
     if (test && (m = /^\s*Prediction: ?(.*)$/.exec(raw))) { field = 'p'; test.p = m[1]; return; }
     if (test && (m = /^\s*Actual: *(.*)$/.exec(raw))) { field = 'a'; test.a = m[1]; return; }
-    if ((m = /^Challenge: (.*)$/.exec(raw))) {
+    if ((m = /^\s*Challenge: (.*)$/.exec(raw))) {
       if (/^done/.test(m[1])) out.done.challenge = parseStamp(m[1]) || Date.now();
       step = null; test = null; field = null; return;
     }
-    if (/^(Code check from PDF|Includes work brought in)/.test(raw)) { step = null; test = null; field = null; return; }
+    if (/^\s*(Code check from PDF|Includes work brought in)/.test(raw)) { step = null; test = null; field = null; return; }
     if (test && field) test[field] += '\n' + raw.replace(/^ {0,14}/, '');
   });
   Object.values(out.tests).forEach(t => {
-    t.p = t.p.replace(/\s+$/, ''); t.a = t.a.replace(/\s+$/, '');
+    const tidy = v => v.split('\n').filter(l => !/^\s*\((blank|not started)\)\s*$/.test(l)).join('\n').replace(/^\s*\n/, '').replace(/\s+$/, '');
+    t.p = tidy(t.p); t.a = tidy(t.a);
     if (t.p.trim() === '(blank)') t.p = '';
     if (t.a.trim() === '(blank)') t.a = '';
   });
@@ -1587,8 +1589,18 @@ document.getElementById('logFile').addEventListener('change', async e => {
       const doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
       const meta = await doc.getMetadata();
       const m = /DRLOG1:([A-Za-z0-9+\/=]+)/.exec((meta && meta.info && meta.info.Subject) || '');
-      if (!m) { logOut.innerHTML = '<div class="callout warn"><p>That PDF isn\'t a Testing Log downloaded from this page. If it\'s a PDF of your code, add it in part 2 below.</p></div>'; }
-      else restoreFrom(fromB64(m[1]));
+      let logText = m ? fromB64(m[1]) : '';
+      if (!logText) {
+        /* the hidden copy is gone (the PDF was re-saved or printed again), so read the printed text line by line */
+        for (let i = 1; i <= doc.numPages; i++) {
+          const items = (await (await doc.getPage(i)).getTextContent()).items.filter(it => it.str);
+          const rows = [];
+          items.forEach(it => { const y = Math.round(it.transform[5]); let r = rows.find(r => Math.abs(r.y - y) < 3); if (!r) rows.push(r = { y, parts: [] }); r.parts.push({ x: it.transform[4], s: it.str }); });
+          rows.sort((a, b) => b.y - a.y).forEach(r => { logText += r.parts.sort((a, b) => a.x - b.x).map(p => p.s).join('') + '\n'; });
+        }
+      }
+      if (!/dice roller testing log/i.test(logText)) { logOut.innerHTML = '<div class="callout warn"><p>That PDF isn\'t a Testing Log from this page. If it\'s a PDF of your code, add it in part 2 below.</p></div>'; }
+      else restoreFrom(logText);
     } else restoreFrom(await f.text());
   }
   catch (err) { console.error(err); logOut.innerHTML = '<div class="callout warn"><p>The page couldn\'t read that file. Make sure it\'s your Testing Log PDF and that you\'re connected to the internet, then try again.</p></div>'; }
