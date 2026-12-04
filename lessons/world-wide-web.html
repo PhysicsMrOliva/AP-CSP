@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Web and the digital divide</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕸️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+
+:root{
+  color-scheme: light;
+  --paper:#F4F7FB; --paper-glass:rgba(244,247,251,.86); --surface:#FFFFFF; --chip:#EAF0F7;
+  --ink:#18233D; --ink-soft:#4A5878; --grid:#DCE5F0; --grid-faint:#E7EDF5; --rule:#C3CFDF;
+  --analog:#C98200; --sample:#E0473A; --quant:#6A3FB5; --quant-tint:#EFE8FB;
+  --ok:#1F7A4D; --ok-tint:#E3F4EA; --bad:#B42318; --bad-tint:#FCE9E7; --focus:#2F6FEB;
+  --font-body:"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display:"Bricolage Grotesque", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --paper:#0E1524; --paper-glass:rgba(14,21,36,.86); --surface:#162036; --chip:#1D2942;
+    --ink:#E7ECF5; --ink-soft:#A7B3C9; --grid:#26355290; --grid-faint:#131C2E; --rule:#33456A;
+    --analog:#F2B33D; --sample:#FF6B5E; --quant:#B08CFF; --quant-tint:#2A2346;
+    --ok:#4CC38A; --ok-tint:#173326; --bad:#FF7A6E; --bad-tint:#3A1C1C; --focus:#7AA7FF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --paper:#0E1524; --paper-glass:rgba(14,21,36,.86); --surface:#162036; --chip:#1D2942;
+  --ink:#E7ECF5; --ink-soft:#A7B3C9; --grid:#26355290; --grid-faint:#131C2E; --rule:#33456A;
+  --analog:#F2B33D; --sample:#FF6B5E; --quant:#B08CFF; --quant-tint:#2A2346;
+  --ok:#4CC38A; --ok-tint:#173326; --bad:#FF7A6E; --bad-tint:#3A1C1C; --focus:#7AA7FF;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 72px); -webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font:17px/1.62 var(--font-body);
+  background-image:linear-gradient(var(--grid-faint) 1px,transparent 1px),linear-gradient(90deg,var(--grid-faint) 1px,transparent 1px);
+  background-size:24px 24px;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+img,canvas{max-width:100%}
+
+/* progress bar */
+.progress{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--paper-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.progress .in{max-width:820px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:8px;overflow-x:auto}
+.progress .who{font-weight:700;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:.95rem}
+.progress a{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--rule);color:var(--ink-soft);text-decoration:none;font:700 .85rem var(--font-mono);background:var(--surface)}
+.progress a.done{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.progress a.recap-link{width:auto;border-radius:16px;padding:0 12px;font-family:var(--font-body)}
+
+/* hero */
+.hero{max-width:1040px;margin:0 auto;padding:36px 20px 8px}
+.hero-text{max-width:720px;margin:0 auto}
+#recap:empty{display:none}
+.home-link{display:inline-block;margin-bottom:8px;color:var(--ink-soft);font-weight:700;font-size:.95rem}
+.hero canvas{display:block;width:100%;height:220px}
+.hero h1{font:800 clamp(2.6rem,8vw,4.8rem)/1 var(--font-display);letter-spacing:-.025em;margin:18px 0 14px;max-width:12ch}
+.hero .lede{font-size:1.15rem;max-width:58ch;color:var(--ink-soft);margin:0}
+
+main{max-width:760px;margin:0 auto;padding:0 20px 80px}
+.idcard{margin:32px 0 0;background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;display:grid;grid-template-columns:2fr 1fr;gap:14px 16px}
+.idcard p{grid-column:1/-1;margin:0;color:var(--ink-soft);font-size:.95rem}
+label.field{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:.95rem}
+input[type=text],input[type=number],select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1.5px solid var(--rule);border-radius:8px;padding:9px 11px;width:100%}
+textarea{min-height:96px;resize:vertical;line-height:1.5}
+@media (max-width:560px){.idcard{grid-template-columns:1fr}}
+
+/* sections */
+section.step{margin:84px 0 0}
+.step-head{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+.step-no{font:800 3.2rem/1 var(--font-display);color:var(--analog);min-width:1.1ch}
+h2{font:800 clamp(1.7rem,4.6vw,2.2rem)/1.1 var(--font-display);letter-spacing:-.015em;margin:0}
+h3{font:600 1.3rem/1.2 var(--font-display);margin:40px 0 8px}
+p{margin:12px 0;max-width:68ch}
+.muted{color:var(--ink-soft)}
+.small{font-size:.92rem}
+code,.mono{font-family:var(--font-mono);font-size:.92em}
+
+.keyidea{background:var(--chip);border-radius:10px;padding:14px 18px;margin:26px 0 0}
+.keyidea strong{display:block;font-family:var(--font-display);font-size:1.05rem;margin-bottom:2px}
+.keyidea p{margin:4px 0}
+
+/* lab */
+.lab{background:var(--surface);border:1px solid var(--rule);border-radius:12px;overflow:hidden;margin:20px 0}
+.lab canvas{display:block;width:100%;height:270px}
+.lab canvas.short{height:190px}
+@media (max-width:560px){.lab canvas{height:230px}}
+.controls{border-top:1px solid var(--rule);padding:14px 16px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+.controls label{display:flex;align-items:center;gap:10px;font-weight:700;font-size:.95rem}
+.controls input[type=range]{accent-color:var(--quant);width:180px}
+.controls .val{font-family:var(--font-mono);font-weight:700;min-width:5ch}
+.readouts{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px}
+.chip{font-family:var(--font-mono);font-size:.82rem;background:var(--chip);border-radius:6px;padding:4px 9px}
+.chip.ok{background:var(--ok-tint);color:var(--ok)}
+.chip.bad{background:var(--bad-tint);color:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 16px 0;font-size:.88rem;color:var(--ink-soft)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:18px;height:0;border-top:3px solid;display:inline-block}
+.sw.dot{width:10px;height:10px;border:none;border-radius:50%}
+.sw.dash{border-top-style:dashed}
+
+/* buttons */
+button{font:inherit;cursor:pointer}
+.btn{background:var(--ink);color:var(--paper);border:none;border-radius:8px;padding:9px 16px;font-weight:700}
+.btn.secondary{background:transparent;color:var(--ink);border:1.5px solid var(--rule)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.big{padding:13px 22px;font-size:1.05rem}
+
+/* questions */
+.q{margin:26px 0;border-left:3px solid var(--quant);padding:2px 0 2px 16px}
+.q .prompt{font-weight:700;margin:0 0 10px}
+.opts{display:grid;gap:7px}
+.opt{display:block;width:100%;text-align:left;background:var(--surface);color:var(--ink);border:1.5px solid var(--rule);border-radius:8px;padding:10px 13px;line-height:1.45}
+.opt[aria-pressed=true]{border-color:var(--quant);background:var(--quant-tint)}
+.opt.right{border-color:var(--ok);background:var(--ok-tint)}
+.opt:disabled{cursor:default}
+.qrow{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+.fb{font-size:.95rem;flex:1 1 260px}
+.fb.ok{color:var(--ok)} .fb.no{color:var(--bad)}
+.numwrap{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.numwrap input{max-width:200px;font-family:var(--font-mono)}
+.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.levels .cell{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:10px}
+.levels .cell b{font-family:var(--font-mono);display:block;margin-bottom:6px}
+.levels input{font-family:var(--font-mono)}
+@media (max-width:560px){.levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* sort */
+.sort{display:grid;gap:6px}
+.sort .row{display:flex;align-items:center;gap:10px;background:var(--surface);border:1.5px solid var(--rule);border-radius:8px;padding:8px 10px}
+.sort .row .t{flex:1}
+.sort .row.ok{border-color:var(--ok)} .sort .row.no{border-color:var(--bad)}
+.seg{display:flex;border:1.5px solid var(--rule);border-radius:7px;overflow:hidden;flex:none}
+.seg button{background:transparent;border:none;color:var(--ink);padding:6px 11px;font-size:.9rem;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+
+/* encode */
+.enc{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:14px 16px;border-top:1px solid var(--rule)}
+.enc label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--ink-soft);text-align:center}
+.enc input{text-align:center;font-family:var(--font-mono);font-weight:700;padding:8px 2px}
+.enc input.ok{border-color:var(--ok);background:var(--ok-tint)} .enc input.no{border-color:var(--bad);background:var(--bad-tint)}
+@media (max-width:560px){.enc{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bitstream{font-family:var(--font-mono);font-size:1.15rem;word-break:break-all;background:var(--chip);border-radius:8px;padding:12px 14px;margin:12px 0 0}
+.bitstream .grp:nth-child(odd){color:var(--quant)}
+
+/* calculator */
+.calc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:16px}
+@media (max-width:640px){.calc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.calc-out{padding:0 16px 16px}
+.calc-out .big{font:700 1.6rem/1.2 var(--font-mono)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px 0}
+
+/* recap */
+.status{margin:12px 0 0;font-weight:700;min-height:1.5em}
+.checklist{list-style:none;padding:0;margin:16px 0;display:grid;gap:6px}
+.checklist li{display:flex;gap:10px;align-items:center}
+.checklist .mark{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:700;border:1.5px solid var(--rule);flex:none}
+.checklist li.done .mark{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+#recap{background:#fff;color:#18233D;border:1px solid var(--rule);border-radius:12px;padding:28px 30px;margin-top:24px;font-size:.95rem}
+#recap h4{font:800 1.5rem/1.15 var(--font-display);margin:0 0 4px}
+#recap h5{font:700 1.1rem var(--font-display);margin:24px 0 6px;border-bottom:1px solid #C3CFDF;padding-bottom:4px}
+#recap .qa{margin:10px 0}
+#recap .qa .p{font-weight:700}
+#recap .qa .a{white-space:pre-wrap;margin-left:12px}
+#recap .qa .r{margin-left:12px;font-size:.88rem;color:#4A5878}
+#recap img{display:block;width:100%;max-width:560px;border:1px solid #DCE5F0;border-radius:6px;margin:8px 0 2px}
+#recap .cap{font-size:.85rem;color:#4A5878}
+#recap ul{margin:6px 0;padding-left:20px}
+footer{max-width:760px;margin:0 auto;padding:30px 20px 60px;color:var(--ink-soft);font-size:.9rem;border-top:1px solid var(--rule)}
+footer .btn{margin-top:10px}
+
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important}}
+@media print{
+  @page{margin:.6in}
+  body{background:#fff!important}
+  body::before{display:none}
+  body *{visibility:hidden}
+  #recap,#recap *{visibility:visible}
+  #recap{position:absolute;left:0;top:0;width:100%;border:none;padding:0;margin:0}
+  #recap h5{break-after:avoid}
+  #recap .qa,#recap img{break-inside:avoid}
+}
+
+/* copyright lesson additions */
+.panel-title{font-weight:700;font-size:.9rem;color:var(--ink-soft);margin:0 0 8px}
+.home-link{display:inline-block;margin-bottom:8px;color:var(--ink-soft);font-weight:700;font-size:.95rem}
+.remind{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+@media (max-width:560px){.remind{grid-template-columns:1fr}}
+.remind>div{background:var(--surface);border:1px solid var(--rule);border-top:4px solid var(--ok);border-radius:10px;padding:12px 16px}
+.remind>div+div{border-top-color:var(--analog)}
+.remind strong{font-family:var(--font-display);font-size:1.15rem}
+.remind p{margin:4px 0}
+.sel-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;max-width:720px}
+.sel-grid select{max-width:100%}
+.sel-grid select.ok{border-color:var(--ok);background:var(--ok-tint)}
+.sel-grid select.no{border-color:var(--bad);background:var(--bad-tint)}
+.sel-grid .lbl{font-size:.95rem}
+@media (max-width:560px){.sel-grid{grid-template-columns:1fr}.sel-grid .lbl{margin-top:6px;font-weight:700}}
+.spectrum{max-width:1040px;margin:18px auto 0;padding:0 20px}
+.spec-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.badge{font:800 clamp(.95rem,2.6vw,1.45rem)/1 var(--font-display);padding:12px 16px;border-radius:999px;border:2px solid var(--ink);background:var(--surface);color:var(--ink);white-space:nowrap}
+.badge.b-c{background:var(--ink);color:var(--paper)}
+.badge.b-pd{background:var(--quant);border-color:var(--quant);color:#fff}
+.spec-bar{height:10px;border-radius:5px;margin:16px 0 8px;background:linear-gradient(90deg,var(--ink),var(--analog),var(--quant))}
+.spec-labels{display:flex;justify-content:space-between;gap:8px;font-size:.88rem;color:var(--ink-soft);font-weight:700}
+.factors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.factors.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.factors,.factors.three{grid-template-columns:1fr}}
+.factors>div{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px 16px}
+.factors b{font-family:var(--font-display);font-size:1.05rem}
+.factors p{margin:4px 0 0;font-size:.95rem}
+.timeline{display:grid;gap:12px;margin:14px 0;border-left:3px solid var(--analog);padding-left:16px}
+.timeline>div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:baseline}
+.timeline .yr{font:800 1.15rem var(--font-display);color:var(--analog)}
+.timeline p{margin:0}
+.ccq{padding:16px;display:grid;gap:10px;justify-items:start}
+.ccq .seg{flex-wrap:wrap;max-width:100%}
+.ccout{border-top:1px solid var(--rule);padding:16px}
+.ccout p{margin:4px 0}
+.ccbadge{display:inline-block;font:800 1.6rem/1 var(--font-display);background:var(--ink);color:var(--paper);border-radius:999px;padding:10px 20px;margin:0 0 8px!important}
+.tasl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}
+@media (max-width:560px){.tasl{grid-template-columns:1fr}}
+.attr{font-size:1.05rem;background:var(--chip);border-radius:8px;padding:10px 12px;margin:0}
+.sort .why:not([hidden]){display:block;font-size:.88rem;color:var(--ink-soft);margin-top:4px}
+/* web lesson additions */
+.hero canvas{height:240px}
+.problems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+@media (max-width:560px){.problems{grid-template-columns:1fr}}
+.problems>div{background:var(--surface);border:1px solid var(--rule);border-left:5px solid var(--sample);border-radius:10px;padding:10px 14px}
+.problems.good>div{border-left-color:var(--ok)}
+.problems b{font-family:var(--font-display);font-size:1.05rem}
+.problems p{margin:2px 0 0;font-size:.95rem}
+ol.steps{padding-left:1.3em}
+ol.steps li{margin:6px 0}
+.stack{display:flex;flex-direction:column;gap:6px;margin:14px 0;max-width:680px}
+.lyr{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--rule);border-left-width:6px}
+.lyr b{font-family:var(--font-display)}
+.lyr span{font-size:.93rem}
+.lyr.l1{border-left-color:var(--analog)}.lyr.l2{border-left-color:var(--quant)}.lyr.l3{border-left-color:var(--sample)}.lyr.l4{border-left-color:var(--ink-soft)}
+@media (max-width:560px){.lyr{grid-template-columns:1fr;gap:2px}}
+code{font-family:var(--font-mono);font-size:.9em;background:var(--chip);padding:1px 5px;border-radius:4px}
+.controls label.msg{flex:1 1 260px}
+.controls label.msg input{flex:1;min-width:0;font-family:var(--font-mono)}
+.controls select{font:inherit;padding:6px 8px;border-radius:8px;border:1.5px solid var(--rule);background:var(--surface);color:var(--ink);max-width:100%}
+/* URL explorer */
+.url-out{padding:12px 16px 16px}
+.url-line{font:700 1.1rem/1.5 var(--font-mono);overflow-wrap:anywhere;margin-bottom:12px}
+.url-line span{padding:1px 3px;border-radius:4px}
+.url-parts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media (max-width:700px){.url-parts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.url-parts div{border-radius:8px;padding:8px 10px;font:700 .9rem var(--font-mono);overflow-wrap:anywhere;display:flex;flex-direction:column;gap:2px}
+.url-parts b{font:700 .78rem var(--font-body);color:var(--ink-soft)}
+.u-proto{background:var(--chip)}
+.u-sub{background:var(--ok-tint)}
+.u-sld{background:var(--quant-tint)}
+.u-tld{background:var(--bad-tint)}
+.u-path{background:color-mix(in srgb,var(--analog) 22%,transparent)}
+/* DNS */
+.dns-nodes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:14px 16px 4px}
+@media (max-width:760px){.dns-nodes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.dn{border:2px solid var(--rule);border-radius:10px;padding:8px 10px;background:var(--surface);display:flex;flex-direction:column;gap:2px;transition:border-color .2s,background .2s;min-width:0}
+.dn b{font-size:.88rem;line-height:1.2}
+.dn span{font-size:.76rem;color:var(--ink-soft);overflow-wrap:anywhere}
+.dn.used{border-color:var(--quant)}
+.dn.on{background:var(--quant-tint);border-color:var(--quant);box-shadow:0 0 0 3px var(--quant-tint)}
+.dn.hit{background:var(--ok-tint);border-color:var(--ok)}
+.dns-log{margin:8px 16px 12px;padding-left:1.4em;font-size:.93rem;min-height:1.5em}
+.dns-log li{margin:4px 0}
+.dns-log code{overflow-wrap:anywhere}
+/* browser */
+.controls.bar{flex-wrap:wrap}
+.lock{font:700 .92rem var(--font-mono);background:var(--chip);border-radius:8px;padding:7px 10px;overflow-wrap:anywhere}
+.lock::before{content:"🔒 "}
+.br-steps{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:12px 16px 0;margin:0;counter-reset:bs}
+.br-steps li{counter-increment:bs;font-size:.84rem;padding:5px 10px;border-radius:999px;border:1.5px solid var(--rule);color:var(--ink-soft)}
+.br-steps li::before{content:counter(bs) ". ";font-weight:700}
+.br-steps li.on{border-color:var(--quant);background:var(--quant-tint);color:var(--ink);font-weight:700}
+.br-steps li.done{border-color:var(--ok);color:var(--ok)}
+.br-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 16px}
+@media (max-width:640px){.br-grid{grid-template-columns:1fr}}
+.br-grid .tl{margin:0 0 4px;font-weight:700;font-size:.85rem;color:var(--ink-soft)}
+.msgbox{margin:0;min-height:110px;font:.82rem/1.5 var(--font-mono);background:var(--chip);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.br-view{margin:0 16px 16px;border:2px solid var(--rule);border-radius:10px;padding:12px 16px;background:var(--paper);min-height:90px}
+.br-view h1{font-size:1.3rem;margin:4px 0}
+.br-view ul{margin:4px 0}
+.br-view .addr{margin:0 0 6px;font:.78rem var(--font-mono);color:var(--ink-soft);overflow-wrap:anywhere}
+.mini-img{font-size:2rem;line-height:1;margin-top:6px}
+.mini-img.big{font-size:4rem}
+table.codes{border-collapse:collapse;margin:14px 0;font-size:.95rem;max-width:520px;width:100%}
+table.codes th,table.codes td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--rule)}
+table.codes td:first-child{font:700 .95rem var(--font-mono);width:70px}
+/* scale */
+#scaleCv{height:240px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:0 16px;margin:6px 0;font-size:.85rem;color:var(--ink-soft)}
+.lg-sw{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.lg-d{background:var(--quant)}
+.lg-c{background:repeating-linear-gradient(90deg,var(--ok) 0 6px,transparent 6px 10px)}
+.lg-o{height:12px;background:color-mix(in srgb,var(--bad) 30%,transparent)}
+.controls input[type=range]{width:160px}
+/* divide */
+.stat-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 4px}
+@media (max-width:560px){.stat-row{grid-template-columns:1fr}}
+.stat{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+.stat .big{display:block;font:800 2rem/1 var(--font-display);color:var(--quant)}
+.stat p{margin:6px 0 0;font-size:.92rem}
+.pick{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.pick button{border:1.5px solid var(--rule);border-radius:999px;background:transparent;color:var(--ink);padding:6px 12px;font-weight:700;font-size:.88rem;cursor:pointer}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.sp{padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.sp-row{display:grid;grid-template-columns:140px minmax(0,1fr) 90px;gap:10px;align-items:center}
+@media (max-width:520px){.sp-row{grid-template-columns:110px minmax(0,1fr) 70px}}
+.sp-l{font-weight:700;font-size:.88rem;line-height:1.2}
+.sp-l i{display:block;font-style:normal;font-weight:400;font-size:.78rem;color:var(--ink-soft)}
+.sp-track{height:16px;background:var(--chip);border-radius:8px;overflow:hidden}
+.sp-bar{height:100%;background:var(--quant);border-radius:8px;transition:width .3s}
+.sp-t{font:700 .88rem var(--font-mono);text-align:right}
+.sp-note{padding:0 16px 12px;margin:0}
+@media (max-width:560px){.sort .row{flex-wrap:wrap}.sort .row .seg{margin-left:auto}}
+.q .prompt,.sel-grid .lbl{overflow-wrap:anywhere}
+
+</style>
+</head>
+<body>
+<nav class="progress" aria-label="Lesson progress">
+  <div class="in">
+    <span class="who" id="who">The Web and the digital divide</span>
+    <a href="#web" data-sec="0" aria-label="1: The Web is not the Internet">1</a>
+    <a href="#dns" data-sec="1" aria-label="2: URLs and DNS">2</a>
+    <a href="#http" data-sec="2" aria-label="3: HTTP">3</a>
+    <a href="#stack" data-sec="3" aria-label="4: The protocol stack">4</a>
+    <a href="#scale" data-sec="4" aria-label="5: Scalability">5</a>
+    <a href="#divide" data-sec="5" aria-label="6: The digital divide">6</a>
+    <a href="#check" data-sec="6" aria-label="7: Check your understanding">7</a>
+    <a href="#recap-section" class="recap-link">Recap</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-text"><a class="home-link" href="../">AP CSP class home</a></div>
+  <canvas id="hero" aria-label="Web pages connected by links, with a highlight hopping from page to page along the links"></canvas>
+  <div class="hero-text">
+    <h1>Caught in the Web</h1>
+    <p class="lede">You type a short name, and a page from across the world appears in under a second. In this lesson you’ll follow that request step by step, see how websites survive millions of visitors, and look at who gets left out when they can’t get online.</p>
+  </div>
+</header>
+
+<main>
+  <div class="idcard">
+    <label class="field">Your name<input type="text" id="name" autocomplete="name" placeholder="First and last name"></label>
+    <label class="field">Class period<input type="text" id="period" placeholder="e.g. 3"></label>
+    <p>Your work saves in this browser as you go. At the end you’ll download a PDF recap of everything you did and upload it to Canvas.</p>
+  </div>
+
+  <!-- 1 -->
+  <section class="step" id="web">
+    <div class="step-head"><span class="step-no">1</span><h2>The Web is not the Internet</h2></div>
+    <p>People often say “the Internet” when they mean the <strong>World Wide Web</strong>. They’re not the same thing:</p>
+    <div class="remind">
+      <div><strong>The Internet</strong><p>The network of networks: the cables, radio links, routers and protocols (IP, TCP, UDP) that move packets between devices.</p></div>
+      <div><strong>The World Wide Web</strong><p>A system of linked pages, programs and files, each with its own <strong>URL</strong>. The Web is one <em>application</em> that runs on the Internet.</p></div>
+    </div>
+    <p>It’s called a web because pages link to other pages. Start at almost any page, keep following links, and you can eventually reach millions of pages around the world.</p>
+    <p>Lots of other things use the Internet without using the Web: email apps, video calls, online games, and apps that send messages. The Web is just the most popular use.</p>
+    <p class="muted small">Decide whether each activity uses the Web, or uses the Internet without the Web.</p>
+    <div class="sortq" data-sort="web_sort"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>The World Wide Web is a system of linked pages, programs and files reached through URLs. It runs on top of the Internet, which is the network of networks that carries the data.</p></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="step" id="dns">
+    <div class="step-head"><span class="step-no">2</span><h2>URLs and the Domain Name System</h2></div>
+    <p>Every page on the Web has a <strong>URL</strong> (Uniform Resource Locator), its address. A URL has parts:</p>
+    <div class="lab">
+      <div class="controls"><label class="msg">Try a URL <input type="text" id="urlIn" spellcheck="false" autocomplete="off"></label></div>
+      <div id="urlOut" class="url-out"></div>
+    </div>
+    <ul>
+      <li>The <strong>protocol</strong> tells the browser how to fetch the page: <code>http</code>, or <code>https</code> for a secure connection.</li>
+      <li>The <strong>domain name</strong> is a human-friendly name for the computers that host the site. Read it right to left: the <strong>top-level domain</strong> (like .com, .org, .edu or a country like .mx), then the <strong>second-level domain</strong> the organization registered, then an optional <strong>subdomain</strong> (like www, or es for a Spanish version).</li>
+      <li>The <strong>path</strong> says which page or file on that site you want.</li>
+    </ul>
+    <div class="q" data-q="url_sel"></div>
+
+    <h3>From name to number</h3>
+    <p>Computers don’t find each other by name. They need an IP address. The <strong>Domain Name System (DNS)</strong> turns a domain name into an IP address. There are hundreds of millions of domain names, so no single computer keeps them all. Instead, your computer asks in steps, stopping as soon as someone knows the answer:</p>
+    <ol class="steps">
+      <li><strong>Your computer’s cache.</strong> It remembers addresses of sites you visited recently.</li>
+      <li><strong>Your ISP’s resolver.</strong> Your Internet service provider keeps its own cache, filled by everyone it serves. If your neighbor visited the site, the answer may already be there.</li>
+      <li><strong>The name servers</strong>, a hierarchy spread around the world. The resolver asks a <strong>root server</strong> which server handles the top-level domain, asks that <strong>TLD server</strong> which server handles the domain, then asks that domain’s <strong>host name server</strong> for the exact IP address.</li>
+    </ol>
+    <h3>Simulator: look up a domain</h3>
+    <p>Pick a site and look it up. Then look it up again. Try having a neighbor visit a site first, and clearing your cache.</p>
+    <div class="lab" id="dnsLab"></div>
+    <div class="q" data-q="dns_num"></div>
+    <div class="q" data-q="dns_mc"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>A URL names a protocol, a domain and a path. DNS translates a domain name into an IP address by checking caches first, then asking a hierarchy of name servers: root, top-level domain, then the domain’s own name server. Caching, the hierarchy and many copies of each server let DNS keep up as the Internet grows.</p></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="step" id="http">
+    <div class="step-head"><span class="step-no">3</span><h2>HTTP: asking for a page</h2></div>
+    <p>Once the browser has the IP address, it uses the <strong>HyperText Transfer Protocol (HTTP)</strong> to ask that computer, the <strong>server</strong>, for the page. HTTP is a request-and-response protocol:</p>
+    <div class="remind">
+      <div><strong>Request</strong><p>The browser sends a verb, like <code>GET</code> (give me this) or <code>POST</code> (here’s form data), the path it wants, and the domain name.</p></div>
+      <div><strong>Response</strong><p>The server sends back a <strong>status code</strong>, headers with metadata such as the type and size of the content, and then the content itself.</p></div>
+    </div>
+    <h3>Simulator: a tiny browser</h3>
+    <p>Choose a page and press Go. Watch the steps, then read the request and the response. Try every page, including the ones that go wrong.</p>
+    <div class="lab" id="browserLab"></div>
+    <table class="codes">
+      <tr><th>Code</th><th>Meaning</th></tr>
+      <tr><td>200</td><td>OK: here’s what you asked for</td></tr>
+      <tr><td>301</td><td>Moved: the page has a new URL</td></tr>
+      <tr><td>404</td><td>Not found: nothing exists at that path</td></tr>
+      <tr><td>500</td><td>Server error: the server broke while answering</td></tr>
+    </table>
+    <p>One web page usually takes many requests: one for the HTML, then more for each image, style sheet and script it uses. Every request and response travels inside TCP/IP packets.</p>
+    <div class="q" data-q="http_404"></div>
+    <div class="q" data-q="http_type"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>The Web uses HTTP. The browser sends a request (such as GET and a path); the server sends a response with a status code (200 OK, 404 not found), headers describing the content, and the content. HTTP runs on top of TCP and IP.</p></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="step" id="stack">
+    <div class="step-head"><span class="step-no">4</span><h2>The protocol stack</h2></div>
+    <p>Loading one web page uses a whole stack of protocols, each relying on the layer below it:</p>
+    <div class="stack">
+      <div class="lyr l1"><b>Application</b><span><strong>HTTP</strong> requests pages. <strong>DNS</strong> looks up addresses. <strong>TLS</strong> encrypts the connection. Email uses <strong>SMTP</strong>.</span></div>
+      <div class="lyr l2"><b>Transport</b><span><strong>TCP</strong> for reliable delivery, or <strong>UDP</strong> for speed</span></div>
+      <div class="lyr l3"><b>Internet</b><span><strong>IP</strong> addresses and routes each packet</span></div>
+      <div class="lyr l4"><b>Physical</b><span>Wi-Fi, cellular, Ethernet and fiber carry the bits</span></div>
+    </div>
+    <p>A URL that starts with <strong>https</strong> means the page is sent with HTTP inside <strong>Transport Layer Security (TLS)</strong>, which encrypts the data so no one in between can read or change it. That matters whenever you send a password or personal information. You’ll learn how the encryption works in a later unit.</p>
+    <div class="q" data-q="stack_sel"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>Internet protocols are layered: physical connections at the bottom, then IP, then TCP or UDP, then application protocols like HTTP, DNS and TLS. A single page load uses at least one protocol from every layer.</p></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="step" id="scale">
+    <div class="step-head"><span class="step-no">5</span><h2>Built to scale</h2></div>
+    <p>The Internet started as a network of a few universities. Today about 6 billion people use it. It survived that growth because it was designed to be <strong>scalable</strong>: a scalable system keeps working well as more people use it.</p>
+    <div class="problems good">
+      <div><b>Open protocols</b><p>Any device that follows the published rules can join. No one has to approve it.</p></div>
+      <div><b>Huge address space</b><p>IPv6 has enough addresses for many trillions of devices.</p></div>
+      <div><b>Dynamic routing</b><p>New routers can join at any time and start forwarding packets.</p></div>
+      <div><b>Hierarchy and caching</b><p>DNS splits the work across many servers and remembers answers.</p></div>
+    </div>
+    <p>No system scales forever. Connections have limited bandwidth, routers can only forward so much data per second, and a Wi-Fi access point can only handle so many devices at once.</p>
+    <p>Websites and apps have to scale too. When a game or a ticket sale suddenly goes viral, its servers can be flooded with far more requests than they were built for. Engineers prepare with <strong>load testing</strong>: they simulate huge amounts of traffic to find the weak spots before real users do. When Pokémon Go launched in 2016, its team had load tested for 5 times their expected traffic. On launch day they got about 50 times, and the servers kept crashing.</p>
+    <h3>Simulator: launch day</h3>
+    <p>Your app runs on servers that can each handle 5,000 requests per second. Choose a scenario and a number of servers, and see what users experience.</p>
+    <div class="lab" id="scaleLab"></div>
+    <div class="q" data-q="scale_num"></div>
+    <div class="q" data-q="scale_mc"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>A scalable system keeps working as its use grows. The Internet scales thanks to open protocols, a huge address space, dynamic routing, and the hierarchy and caching of DNS. Websites must also scale: when demand exceeds capacity, requests wait or fail. Load testing helps find limits ahead of time.</p></div>
+  </section>
+
+  <!-- 6 -->
+  <section class="step" id="divide">
+    <div class="step-head"><span class="step-no">6</span><h2>The digital divide</h2></div>
+    <p>Everything in this lesson assumes you have a device and a good connection. Many people don’t. The <strong>digital divide</strong> is the difference in access to computing devices and the Internet between groups of people. Some have nothing, some have a phone but no home connection, and some have fast Internet on several devices.</p>
+    <div class="stat-row">
+      <div class="stat"><span class="big">74%</span><p>of the world’s people used the Internet in 2025</p></div>
+      <div class="stat"><span class="big">94%</span><p>in high-income countries</p></div>
+      <div class="stat"><span class="big">23%</span><p>in low-income countries</p></div>
+    </div>
+    <p class="muted small">Source: International Telecommunication Union (ITU), Facts and Figures 2025.</p>
+    <p>The divide comes from three kinds of factors:</p>
+    <div class="problems">
+      <div><b>Socioeconomic</b><p>Income and cost. A family may not afford a computer or a monthly plan, and students may end up doing homework on a phone or at a restaurant’s free Wi-Fi.</p></div>
+      <div><b>Geographic</b><p>Where you live. Rural areas, mountains and small islands cost more to wire, so companies often build there last.</p></div>
+      <div><b>Demographic</b><p>Who you are: age, language, education and disability can affect both access and how well people can use technology.</p></div>
+      <div><b>Government</b><p>Laws and policy. Some governments fund new networks; others restrict or shut off access to control information.</p></div>
+    </div>
+    <p>The divide isn’t only about having a connection. Some people have access but haven’t had the chance to learn the skills to use it well, called <strong>digital literacy</strong>. And people who are left out can’t <em>create</em> online content either, so the Web ends up reflecting some groups much more than others.</p>
+    <h3>Why speed matters</h3>
+    <p>Bandwidth decides what you can realistically do. Pick a task to see how long it takes on different connections.</p>
+    <div class="lab" id="speedLab"></div>
+    <h3>Narrowing or widening?</h3>
+    <p>The divide isn’t fixed. Actions by governments, companies, schools and communities can <strong>reduce</strong> it, and some decisions <strong>make it worse</strong>, often without anyone intending it.</p>
+    <div class="sortq" data-sort="divide_sort"></div>
+    <div class="q" data-q="factor_sel"></div>
+    <div class="q" data-q="divide_fr"></div>
+    <div class="keyidea"><strong>Key idea</strong><p>The digital divide is unequal access to computing devices and the Internet, caused by socioeconomic, geographic and demographic factors. It exists between countries and within them, and it affects both access and digital skills. Policies and actions, like funding infrastructure, low-cost plans and device programs, can reduce it; others, like moving services online-only or shutting down networks, can make it worse.</p></div>
+  </section>
+
+  <!-- 7 -->
+  <section class="step" id="check">
+    <div class="step-head"><span class="step-no">7</span><h2>Check your understanding</h2></div>
+    <p>These are written in the style of AP CSP exam questions.</p>
+    <div class="q" data-q="ap1"></div>
+    <div class="q" data-q="ap2"></div>
+    <div class="q" data-q="ap3"></div>
+    <div class="q" data-q="ap4"></div>
+    <div class="q" data-q="ap5"></div>
+    <h3>Reflect</h3>
+    <div class="q" data-q="refl"></div>
+  </section>
+
+  <!-- recap -->
+  <section class="step" id="recap-section">
+    <div class="step-head"><span class="step-no">✓</span><h2>Recap and submit</h2></div>
+    <p>Finish every section, then download your PDF and upload it to the Canvas assignment. The PDF includes your answers and the key ideas from each step, so it doubles as your study notes.</p>
+    <ul class="checklist" id="checklist"></ul>
+    <p id="scoreLine" class="muted"></p>
+    <div class="qrow">
+      <button class="btn big" type="button" id="dlPdf">Download PDF</button>
+      <button class="btn secondary big" type="button" id="printPdf">Print or save as PDF</button>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div id="recap" aria-label="Preview of your recap"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Adapted from Khan Academy’s AP CSP articles on the World Wide Web, DNS, HTTP, scalability and the digital divide (CSN-1.B, CSN-1.D, IOC-1.B, IOC-1.C).</p>
+  <p><a href="../" style="color:inherit">Back to AP CSP class home</a></p>
+  <button class="btn secondary" type="button" id="reset">Erase my answers and start over</button>
+</footer>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- state ---------- */
+const STORE='www-lesson-v1';
+const DEF_SET=()=>({url:'https://es.weatherbird.com/forecast/today.html',servers:4,scenario:'normal',task:1,page:'/index.html'});
+let S={name:'',period:'',ans:{},set:DEF_SET()};
+try{
+  const raw=localStorage.getItem(STORE);
+  if(raw){const o=JSON.parse(raw); S.name=o.name||''; S.period=o.period||''; S.ans=o.ans||{}; S.set=Object.assign(DEF_SET(),o.set||{});}
+}catch(e){}
+let saveT=null;
+function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}},150); updateProgress(); }
+function A(id){ return S.ans[id]||(S.ans[id]={}); }
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+const parseNum=s=>{const v=parseFloat(String(s).replace(/[, ]/g,''));return isFinite(v)?v:null;};
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
+
+/* ---------- questions ---------- */
+const PARTS=['Protocol','Subdomain','Second-level domain','Top-level domain','Path'];
+const PROTOS=['DNS','HTTP','TLS','TCP','IP','Wi-Fi'];
+const FACTORS=['Socioeconomic','Geographic','Demographic'];
+const Q={
+  web_sort:{sec:0,type:'sort',auto:true,prompt:'The Web, or the Internet without the Web?',labels:[['web','The Web'],['net','Internet only']],
+    items:[['Reading an article on a news website','web','Web pages are reached through URLs in a browser.'],
+      ['Sending a message in a texting app','net','Messaging apps send data over the Internet with their own protocols, not web pages.'],
+      ['Watching a video on a video site in your browser','web','The page and the video are files the browser requests by URL.'],
+      ['Playing an online multiplayer game on a console','net','The game sends its own data over the Internet, not web pages.'],
+      ['Making a call in a video calling app','net','Live audio and video travel over the Internet, usually with UDP, not as web pages.'],
+      ['Looking something up on a search engine’s website','web','The search page and its results are web pages with URLs.']],
+    good:'All correct. The Web is web pages and files with URLs; plenty of other apps use the Internet directly.',
+    bad:'For the rows in red, ask: am I visiting pages with URLs in a browser, or is an app sending its own data?'},
+  url_sel:{sec:1,type:'selects',auto:true,prompt:'Label each part of this URL: https://news.riverside.edu/sports/scores.html',
+    items:[{label:'https',options:PARTS,answer:'Protocol'},{label:'news',options:PARTS,answer:'Subdomain'},{label:'riverside',options:PARTS,answer:'Second-level domain'},
+      {label:'edu',options:PARTS,answer:'Top-level domain'},{label:'/sports/scores.html',options:PARTS,answer:'Path'}],
+    explain:'Read the domain right to left: top-level domain (edu), the name the school registered (riverside), then the subdomain (news). The path picks the page.'},
+  dns_num:{sec:1,type:'num',auto:true,prompt:'In the simulator, clear your cache and look up a site nobody has visited yet. How many name servers does the ISP’s resolver have to ask before it gets the IP address?',
+    unit:'name servers',check:v=>v===3,explain:'Root server, then the top-level domain server, then the domain’s own host name server.',hint:'Count the servers that light up after the ISP resolver: root, TLD and host.'},
+  dns_mc:{sec:1,type:'mc',auto:true,prompt:'Why does DNS check caches before asking the name servers?',
+    options:['Name servers only work at night.','People revisit the same sites often, so remembered answers save time and keep the name servers from being overloaded.','Caches are more accurate than name servers.','Each computer stores every domain name in the world.'],answer:1,
+    explain:'Most lookups are for sites someone already looked up. Answering from a cache is faster and spreads the load, which helps DNS scale.'},
+  http_404:{sec:2,type:'mc',auto:true,prompt:'You type a URL with a typo in its path. The server is working fine. Which status code will most likely come back?',
+    options:['200','301','404','500'],answer:2,explain:'404 means nothing exists at that path. 500 would mean the server itself broke.'},
+  http_type:{sec:2,type:'mc',auto:true,prompt:'In the simulator, what does the Content-Type header tell the browser?',
+    options:['What kind of content is coming, like an HTML page or a PNG image, so it knows how to display it','The IP address of the server','How many packets were lost','The user’s password'],answer:0,
+    explain:'Headers are metadata. Content-Type says what the content is (text/html, image/png), and Content-Length says how many bytes it is.'},
+  stack_sel:{sec:3,type:'selects',auto:true,prompt:'You load https://www.riverside.edu over Wi-Fi. Which protocol does each job?',
+    items:[{label:'Turns www.riverside.edu into an IP address',options:PROTOS,answer:'DNS'},{label:'Asks the server for the page',options:PROTOS,answer:'HTTP'},
+      {label:'Encrypts the page so no one in between can read it',options:PROTOS,answer:'TLS'},{label:'Makes sure every packet arrives, in order',options:PROTOS,answer:'TCP'},
+      {label:'Addresses and routes each packet',options:PROTOS,answer:'IP'},{label:'Sends the bits as radio waves to the access point',options:PROTOS,answer:'Wi-Fi'}],
+    explain:'From the top of the stack to the bottom: DNS and HTTP (inside TLS) at the application layer, TCP for transport, IP for routing, and Wi-Fi for the physical connection.'},
+  scale_num:{sec:4,type:'num',auto:true,prompt:'In the simulator, choose “Goes viral.” What is the fewest number of servers that handles the peak with no waiting?',
+    unit:'servers',check:v=>v===24,explain:'The peak is 120,000 requests per second, and each server handles 5,000: 120,000 ÷ 5,000 = 24 servers.',hint:'Raise the server count until the result says no requests had to wait, or divide the peak by 5,000.'},
+  scale_mc:{sec:4,type:'mc',auto:true,prompt:'Which design choice makes a website more scalable?',
+    options:['Running the whole site on one computer','Being able to add more servers quickly when traffic grows','Letting only one browser visit the site','Giving the site a longer domain name'],answer:1,
+    explain:'If capacity can grow with demand, the site keeps working as more people use it. That is what scalable means.'},
+  divide_sort:{sec:5,type:'sort',auto:true,prompt:'Does each action reduce the digital divide or make it worse?',labels:[['reduce','Reduces'],['widen','Worsens']],
+    items:[['A public library lends free Wi-Fi hotspots that people can take home','reduce','People without home Internet get a connection.'],
+      ['Neighbors in a rural town pool money to lay their own fiber cable','reduce','A community that companies skipped builds its own access.'],
+      ['An Internet company builds fast fiber only in neighborhoods with the most customers','widen','Places with fewer customers fall further behind.'],
+      ['A bank closes its branches and handles everything through its app','widen','People without a smartphone, a connection or digital skills lose access to banking.'],
+      ['A city offers free classes that teach older adults to video call family','reduce','Digital literacy training helps people use the access they have.'],
+      ['A government shuts off mobile Internet during protests','widen','Whole regions lose access, and people who rely only on phones are cut off.'],
+      ['A school gives every student a laptop to take home','reduce','Students without a home computer can do the same work as everyone else.'],
+      ['A class requires streaming HD video at home every night, with no other option','widen','Students with slow or no home Internet can’t keep up.'],
+      ['An Internet company offers a low-cost plan for families with low incomes','reduce','Cost is one of the biggest barriers to home Internet.']],
+    good:'All correct. Lowering costs, building infrastructure, providing devices and teaching skills narrow the divide. Requiring access people don’t have widens it.',
+    bad:'For the rows in red, ask: after this happens, do people without devices, money, a nearby connection or digital skills gain access or lose it?'},
+  factor_sel:{sec:5,type:'selects',auto:true,prompt:'Which kind of factor is each barrier?',
+    items:[{label:'A family can’t afford a monthly Internet plan',options:FACTORS,answer:'Socioeconomic'},{label:'A ranch is 40 miles from the nearest fiber line',options:FACTORS,answer:'Geographic'},
+      {label:'An older adult never had the chance to learn to use a smartphone',options:FACTORS,answer:'Demographic'},{label:'An island’s only connection is one undersea cable',options:FACTORS,answer:'Geographic'},
+      {label:'A government website is only available in English',options:FACTORS,answer:'Demographic'},{label:'A student shares one phone with three siblings',options:FACTORS,answer:'Socioeconomic'}],
+    explain:'Socioeconomic is about money and cost, geographic is about place, and demographic is about who people are, like age and language.'},
+  divide_fr:{sec:5,type:'fr',prompt:'Describe one way the digital divide could affect people in your own community. Then describe one action that could reduce it, and who would need to take that action.'},
+  ap1:{sec:6,type:'mc',auto:true,prompt:'Which of the following best describes the relationship between the World Wide Web and the Internet?',
+    options:['They are two names for the same thing.','The Web is a system of linked pages and files that uses the Internet to send data.','The Internet is a program that runs inside the Web.','The Web is the set of cables that connects computers.'],answer:1,
+    explain:'The Internet is the network of networks. The Web is an application that runs on it, using HTTP.'},
+  ap2:{sec:6,type:'mc',auto:true,prompt:'A user types www.riverside.edu into a browser for the first time. Which of these happens first?',
+    options:['The browser displays the page.','The server sends a 200 OK response.','The browser sends an HTTP GET request to the server.','DNS translates the domain name into an IP address.'],answer:3,
+    explain:'The browser can’t send a request until it knows the server’s IP address, so the DNS lookup comes first.'},
+  ap3:{sec:6,type:'mc',auto:true,prompt:'Which of the following is NOT a reason the Domain Name System can keep up as the Internet grows?',
+    options:['Answers are cached on computers and by ISPs.','The work is split across a hierarchy of name servers.','There are many copies of each kind of name server.','One computer stores every domain name and IP address in the world.'],answer:3,
+    explain:'No single computer stores every mapping. DNS scales because the work is split up, copied, and cached.'},
+  ap4:{sec:6,type:'mc',auto:true,prompt:'A city moves all of its services, like paying bills and applying for permits, to an online-only system. Which is the most likely negative effect?',
+    options:['The city’s servers will use IPv6.','Residents without reliable Internet access or digital skills may be unable to use city services.','Web pages will load faster for everyone.','The city will need fewer domain names.'],answer:1,
+    explain:'Moving services online-only can widen the digital divide for people who lack access or skills.'},
+  ap5:{sec:6,type:'mc',auto:true,prompt:'Which of the following actions is most likely to reduce the digital divide?',
+    options:['Requiring all job applications to be submitted online','Government funding to build high-speed Internet in rural areas','Raising the price of home Internet plans','Building faster connections only in large cities'],answer:1,
+    explain:'Infrastructure in underserved areas gives more people access. The other choices increase the gap.'},
+  refl:{sec:6,type:'fr',prompt:'You completed this lesson on the Web. Who might not be able to? Describe a barrier they could face, and one change that would help.'}
+};
+const SECTIONS=['The Web is not the Internet','URLs and DNS','HTTP','The protocol stack','Scalability','The digital divide','Check your understanding'];
+const ORDER=Object.keys(Q);
+
+function isDone(id){
+  const q=Q[id], a=S.ans[id]||{};
+  if(q.type==='fr') return !!(a.value&&a.value.trim().split(/\s+/).length>=3);
+  return (a.tries||0)>0;
+}
+function resultText(id){
+  const q=Q[id], a=S.ans[id]||{};
+  if(!q.auto) return '';
+  if(!a.tries) return 'Not attempted';
+  if(q.type==='sort') return `${a.score||0} of ${q.items.length} correct`+(a.tries>1?` after ${a.tries} checks`:' on the first check');
+  if(a.correct) return a.tries===1?'Correct on the first try':`Correct after ${a.tries} tries`;
+  return `Not correct yet (${a.tries} ${a.tries===1?'try':'tries'})`;
+}
+function answerText(id){
+  const q=Q[id], a=S.ans[id]||{};
+  if(q.type==='mc') return a.value!=null?q.options[a.value]:'(no answer)';
+  if(q.type==='sort'){ const lab=Object.fromEntries(q.labels); return q.items.map((it,i)=>`${it[0]}: ${lab[(a.value||{})[i]]||'(blank)'}`).join('\n'); }
+  if(q.type==='selects') return q.items.map((it,k)=>`${it.label}: ${(a.value||{})[k]||'(blank)'}`).join('\n');
+  return (a.value!=null&&a.value!=='')?String(a.value):'(no answer)';
+}
+function promptText(id){ return Q[id].prompt; }
+
+/* ---------- question rendering ---------- */
+function feedback(el,a,q){
+  const fb=el.querySelector('.fb'); if(!fb) return;
+  if(!a.tries){fb.textContent='';fb.className='fb';return;}
+  if(a.correct){fb.className='fb ok';fb.textContent='Correct. '+(q.explain||'');}
+  else{fb.className='fb no';fb.textContent='Not quite. '+(q.hint||'Look back at the reading and try again.');}
+}
+function renderMC(el,id,q){
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><div class="opts" role="group" aria-label="${esc(q.prompt)}"></div><div class="qrow"><button class="btn" type="button">Check</button><span class="fb" aria-live="polite"></span></div>`;
+  const box=el.querySelector('.opts'), a=A(id);
+  const paint=()=>{[...box.children].forEach((b,i)=>{b.setAttribute('aria-pressed',a.value===i);b.classList.toggle('right',!!a.correct&&i===q.answer);b.disabled=!!a.correct;}); el.querySelector('.btn').disabled=!!a.correct;};
+  q.options.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.className='opt';b.textContent=o;b.onclick=()=>{a.value=i;paint();save();};box.appendChild(b);});
+  el.querySelector('.btn').onclick=()=>{
+    if(a.value==null){const fb=el.querySelector('.fb');fb.className='fb no';fb.textContent='Choose an answer first.';return;}
+    a.tries=(a.tries||0)+1; a.correct=a.value===q.answer; paint(); feedback(el,a,q); save();
+  };
+  paint(); feedback(el,a,q);
+}
+function renderNum(el,id,q){
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><div class="numwrap"><input type="text" inputmode="numeric" aria-label="${esc(q.prompt)}"><span class="muted">${esc(q.unit||'')}</span></div><div class="qrow"><button class="btn" type="button">Check</button><span class="fb" aria-live="polite"></span></div>`;
+  const inp=el.querySelector('input'), a=A(id); inp.value=a.value||'';
+  const lock=()=>{inp.disabled=!!a.correct;el.querySelector('.btn').disabled=!!a.correct;};
+  inp.oninput=()=>{a.value=inp.value;save();};
+  const go=()=>{ const v=parseNum(inp.value); if(v==null){const fb=el.querySelector('.fb');fb.className='fb no';fb.textContent='Type a number first.';return;}
+    a.tries=(a.tries||0)+1; a.correct=!!q.check(v); lock(); feedback(el,a,q); save(); };
+  el.querySelector('.btn').onclick=go; inp.onkeydown=e=>{if(e.key==='Enter')go();};
+  lock(); feedback(el,a,q);
+}
+function renderFR(el,id,q){
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><textarea aria-label="${esc(q.prompt)}" placeholder="Type your answer"></textarea>`;
+  const t=el.querySelector('textarea'), a=A(id); t.value=a.value||'';
+  t.oninput=()=>{a.value=t.value;save();};
+}
+function renderSelects(el,id,q){
+  const a=A(id); a.value=a.value||{};
+  el.innerHTML=`<p class="prompt">${esc(q.prompt)}</p><div class="sel-grid">${q.items.map((it,k)=>`<span class="lbl">${esc(it.label)}</span><select data-k="${k}" aria-label="${esc(it.label)}"><option value="">Choose…</option>${it.options.map(o=>`<option>${esc(o)}</option>`).join('')}</select>`).join('')}</div><div class="qrow"><button class="btn" type="button">Check</button><span class="fb" aria-live="polite"></span></div>`;
+  const sels=[...el.querySelectorAll('select')], fb=el.querySelector('.fb'), btn=el.querySelector('.btn');
+  const paint=()=>{ sels.forEach((s,k)=>{ s.value=a.value[k]||''; s.classList.remove('ok','no'); if(a.tries&&a.value[k]) s.classList.add(a.value[k]===q.items[k].answer?'ok':'no'); s.disabled=!!a.correct; }); btn.disabled=!!a.correct;
+    if(a.tries){ fb.className='fb '+(a.correct?'ok':'no'); fb.textContent=a.correct?'Correct. '+(q.explain||''):'Not quite. Fix the ones outlined in red.'; } };
+  sels.forEach((s,k)=>s.onchange=()=>{a.value[k]=s.value; s.classList.remove('ok','no'); save();});
+  btn.onclick=()=>{ if(sels.some((s,k)=>!a.value[k])){ fb.className='fb no'; fb.textContent='Choose an answer for each one first.'; return; } a.tries=(a.tries||0)+1; a.correct=q.items.every((it,k)=>a.value[k]===it.answer); paint(); save(); };
+  paint();
+}
+function renderSort(root,id,q){
+  const a=A(id); a.value=a.value||{};
+  root.innerHTML=`<div class="sort"></div><div class="qrow"><button class="btn" type="button">Check my answers</button><span class="fb" aria-live="polite"></span></div>`;
+  const list=root.querySelector('.sort'), fb=root.querySelector('.fb');
+  const paint=()=>{
+    [...list.children].forEach((row,i)=>{
+      row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',a.value[i]===b.dataset.v));
+      row.classList.remove('ok','no');
+      const why=row.querySelector('.why'); why.hidden=true;
+      if(a.tries&&a.value[i]){ const ok=a.value[i]===q.items[i][1]; row.classList.add(ok?'ok':'no'); if(ok&&a.correct){ why.hidden=false; } }
+    });
+    if(a.tries){ fb.className='fb '+(a.correct?'ok':'no'); fb.textContent=a.correct?q.good:`${a.score} of ${q.items.length} correct. ${q.bad}`; }
+  };
+  q.items.forEach((it,i)=>{
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML=`<span class="t">${esc(it[0])}<span class="why" hidden>${esc(it[2])}</span></span><span class="seg" role="group" aria-label="${esc(it[0])}">${q.labels.map(([v,l])=>`<button type="button" data-v="${v}">${esc(l)}</button>`).join('')}</span>`;
+    row.querySelectorAll('button').forEach(b=>b.onclick=()=>{a.value[i]=b.dataset.v;paint();save();});
+    list.appendChild(row);
+  });
+  root.querySelector('.btn').onclick=()=>{
+    const n=Object.keys(a.value).length;
+    if(n<q.items.length){fb.className='fb no';fb.textContent=`Answer all ${q.items.length} first (${n} done).`;return;}
+    a.tries=(a.tries||0)+1; a.score=q.items.filter((it,i)=>a.value[i]===it[1]).length; a.correct=a.score===q.items.length; paint(); save();
+  };
+  paint();
+}
+document.querySelectorAll('[data-q]').forEach(el=>{
+  const id=el.dataset.q, q=Q[id];
+  if(q.type==='mc') renderMC(el,id,q);
+  else if(q.type==='num') renderNum(el,id,q);
+  else if(q.type==='fr') renderFR(el,id,q);
+  else if(q.type==='selects') renderSelects(el,id,q);
+});
+document.querySelectorAll('[data-sort]').forEach(el=>renderSort(el,el.dataset.sort,Q[el.dataset.sort]));
+/* ---------- drawing helpers ---------- */
+function cssPal(){const cs=getComputedStyle(document.documentElement);const g=n=>cs.getPropertyValue(n).trim();return{ink:g('--ink'),soft:g('--ink-soft'),rule:g('--rule'),analog:g('--analog'),sample:g('--sample'),quant:g('--quant'),tint:g('--quant-tint'),surface:g('--surface'),chip:g('--chip'),ok:g('--ok'),bad:g('--bad'),paper:g('--paper')};}
+function setup(c){
+  const r=c.getBoundingClientRect(); const w=Math.max(260,r.width), h=r.height||200, d=window.devicePixelRatio||1;
+  c.width=Math.round(w*d); c.height=Math.round(h*d);
+  const x=c.getContext('2d'); x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,w,h); return {x,w,h};
+}
+function rrect(x,X,Y,W,H,r){ x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+W,Y,X+W,Y+H,r); x.arcTo(X+W,Y+H,X,Y+H,r); x.arcTo(X,Y+H,X,Y,r); x.arcTo(X,Y,X+W,Y,r); x.closePath(); }
+
+/* ---------- hero: a web of linked pages ---------- */
+const HERO_PTS=[[.06,.30],[.16,.70],[.22,.22],[.30,.52],[.36,.85],[.42,.18],[.48,.60],[.55,.32],[.60,.82],[.66,.14],[.72,.55],[.78,.30],[.84,.78],[.90,.42],[.96,.16],[.95,.80],[.10,.92],[.27,.05]];
+const HERO_E=(()=>{ const E=new Set(); HERO_PTS.forEach((p,i)=>{ const d=HERO_PTS.map((q,j)=>[j,Math.hypot((p[0]-q[0])*2.2,p[1]-q[1])]).filter(a=>a[0]!==i).sort((a,b)=>a[1]-b[1]); d.slice(0,3).forEach(([j])=>E.add(i<j?i+'-'+j:j+'-'+i)); }); return [...E].map(s=>s.split('-').map(Number)); })();
+const HERO_N=HERO_PTS.map((_,i)=>HERO_E.filter(e=>e.includes(i)).map(e=>e[0]===i?e[1]:e[0]));
+let heroRun=false, hero={from:3,to:6,t0:0,trail:[3]};
+function drawHero(now){
+  const c=$('#hero'); const {x,w,h}=setup(c); const P=cssPal();
+  const pos=i=>[20+HERO_PTS[i][0]*(w-40),20+HERO_PTS[i][1]*(h-40)];
+  x.lineWidth=2; x.strokeStyle=P.rule;
+  HERO_E.forEach(([a,b])=>{ const A1=pos(a),B1=pos(b); x.beginPath(); x.moveTo(A1[0],A1[1]); x.lineTo(B1[0],B1[1]); x.stroke(); });
+  const f=Math.min(1,(now-hero.t0)/800), e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;
+  x.lineWidth=4; x.strokeStyle=P.analog; x.globalAlpha=.55;
+  for(let k=1;k<hero.trail.length;k++){ const A1=pos(hero.trail[k-1]),B1=pos(hero.trail[k]); x.beginPath(); x.moveTo(A1[0],A1[1]); x.lineTo(B1[0],B1[1]); x.stroke(); }
+  x.globalAlpha=1;
+  HERO_PTS.forEach((_,i)=>{ const [px,py]=pos(i), on=hero.trail.includes(i);
+    rrect(x,px-13,py-16,26,32,4); x.fillStyle=on?P.tint:P.surface; x.fill(); x.lineWidth=2; x.strokeStyle=on?P.quant:P.soft; x.stroke();
+    x.fillStyle=on?P.quant:P.rule; [-8,-2,4].forEach((dy,k)=>x.fillRect(px-8,py+dy,k===2?10:16,3)); });
+  const A1=pos(hero.from),B1=pos(hero.to);
+  x.beginPath(); x.arc(A1[0]+(B1[0]-A1[0])*e,A1[1]+(B1[1]-A1[1])*e,7,0,Math.PI*2); x.fillStyle=P.analog; x.fill();
+  if(f>=1){ hero.trail.push(hero.to); if(hero.trail.length>6) hero.trail.shift();
+    const opts=HERO_N[hero.to].filter(n=>n!==hero.from); hero.from=hero.to; hero.to=opts.length?opts[Math.floor(Math.random()*opts.length)]:HERO_N[hero.to][0]; hero.t0=now+250; }
+}
+function startHero(){
+  const c=$('#hero');
+  if(reduce){ hero={from:3,to:6,t0:-1e9,trail:[2,3,6,7,11]}; drawHero(0); return; }
+  const tick=now=>{ if(!heroRun) return; drawHero(now); requestAnimationFrame(tick); };
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(es=>{ const vis=es.some(e=>e.isIntersecting); if(vis&&!heroRun){ heroRun=true; hero.t0=performance.now(); requestAnimationFrame(tick); } else if(!vis) heroRun=false; }).observe(c);
+  } else { heroRun=true; requestAnimationFrame(tick); }
+}
+
+/* ---------- URL explorer ---------- */
+function parseURL(u){
+  const m=String(u).trim().match(/^([a-z][a-z0-9+.-]*):\/\/([^\/?#:\s]+)(:\d+)?([^\s]*)$/i);
+  if(!m) return null;
+  const labels=m[2].toLowerCase().split('.').filter(Boolean);
+  if(labels.length<2) return null;
+  const tld=labels.pop(), sld=labels.pop();
+  return {proto:m[1].toLowerCase(),sub:labels.join('.'),sld,tld,port:m[3]||'',path:m[4]||'/'};
+}
+function updURL(){
+  const p=parseURL(S.set.url), out=$('#urlOut');
+  if(!p){ out.innerHTML='<p class="muted">Type a full URL that starts with http:// or https://, like https://www.example.com/about.html</p>'; return; }
+  out.innerHTML=`<div class="url-line"><span class="u-proto">${esc(p.proto)}://</span>${p.sub?`<span class="u-sub">${esc(p.sub)}</span>.`:''}<span class="u-sld">${esc(p.sld)}</span>.<span class="u-tld">${esc(p.tld)}</span>${esc(p.port)}<span class="u-path">${esc(p.path)}</span></div>
+    <div class="url-parts"><div class="u-proto"><b>Protocol</b>${esc(p.proto)}</div><div class="u-sub"><b>Subdomain</b>${p.sub?esc(p.sub):'(none)'}</div><div class="u-sld"><b>Second-level domain</b>${esc(p.sld)}</div><div class="u-tld"><b>Top-level domain</b>.${esc(p.tld)}</div><div class="u-path"><b>Path</b>${esc(p.path)}</div></div>`;
+}
+function initURL(){ const i=$('#urlIn'); i.value=S.set.url; i.oninput=()=>{ S.set.url=i.value; save(); updURL(); }; updURL(); }
+
+/* ---------- DNS lookup simulator ---------- */
+const DOMAINS=[
+  {name:'www.weatherbird.com',ip:'203.0.113.42',tld:'com',tldIp:'192.0.2.30',host:'ns1.weatherbird.com',hostIp:'198.51.100.7'},
+  {name:'es.riverside.edu',ip:'198.51.100.118',tld:'edu',tldIp:'192.0.2.12',host:'ns.riverside.edu',hostIp:'203.0.113.9'},
+  {name:'maps.trailfinder.org',ip:'203.0.113.201',tld:'org',tldIp:'192.0.2.41',host:'ns2.trailfinder.org',hostIp:'198.51.100.66'},
+  {name:'www.pixelpets.net',ip:'198.51.100.23',tld:'net',tldIp:'192.0.2.77',host:'dns.pixelpets.net',hostIp:'203.0.113.150'}];
+const dnsCache={local:new Set(),isp:new Set()};
+function initDNS(){
+  const lab=$('#dnsLab');
+  lab.innerHTML=`<div class="controls"><label>Site <select id="dnsSel">${DOMAINS.map((d,i)=>`<option value="${i}">${d.name}</option>`).join('')}</select></label>
+      <button class="btn" type="button" id="dnsGo">Look it up</button></div>
+    <div class="dns-nodes" id="dnsNodes">${[['me','Your computer'],['local','Your cache'],['isp','ISP resolver'],['root','Root server'],['tld','TLD server'],['host','Host name server']].map(([k,t])=>`<div class="dn" data-k="${k}"><b>${t}</b><span></span></div>`).join('')}</div>
+    <ol class="dns-log" id="dnsLog" aria-live="polite"></ol>
+    <div class="controls"><button class="btn secondary" type="button" id="dnsNeighbor">A neighbor visits this site</button><button class="btn secondary" type="button" id="dnsClear">Clear my cache</button></div>
+    <div class="readouts" id="dnsOut"></div>`;
+  const sel=$('#dnsSel'), log=$('#dnsLog'), nodes=$('#dnsNodes'), out=$('#dnsOut'); let busy=false;
+  const node=k=>nodes.querySelector(`[data-k="${k}"]`);
+  const sub=(k,t)=>{ node(k).querySelector('span').textContent=t; };
+  const paintCaches=()=>{ sub('local',dnsCache.local.size?[...dnsCache.local].map(i=>DOMAINS[i].name).join(', '):'empty'); sub('isp',dnsCache.isp.size?`knows ${dnsCache.isp.size} site${dnsCache.isp.size>1?'s':''}`:'cache empty'); };
+  const d=()=>DOMAINS[+sel.value];
+  const reset=()=>{ nodes.querySelectorAll('.dn').forEach(n=>n.classList.remove('on','used','hit')); log.innerHTML=''; out.innerHTML=''; };
+  const say=async(k,who,txt,cls)=>{ nodes.querySelectorAll('.dn').forEach(n=>n.classList.remove('on')); node(k).classList.add('on','used'); if(cls) node(k).classList.add(cls);
+    const li=document.createElement('li'); li.innerHTML=`<b>${esc(who)}:</b> ${txt}`; log.appendChild(li); await sleep(650); };
+  paintCaches(); sub('me','you'); sub('root','knows every TLD server'); sub('tld','knows each domain’s name server'); sub('host','knows this domain’s IP addresses');
+  sel.onchange=()=>{ if(!busy) reset(); };
+  $('#dnsClear').onclick=()=>{ if(busy) return; dnsCache.local.clear(); paintCaches(); reset(); log.innerHTML='<li>Your computer’s cache is now empty. (The ISP’s cache still remembers what it learned.)</li>'; };
+  $('#dnsNeighbor').onclick=()=>{ if(busy) return; dnsCache.isp.add(+sel.value); paintCaches(); reset(); log.innerHTML=`<li>Your neighbor, who uses the same ISP, just visited ${esc(d().name)}. The ISP resolver now has it in its cache.</li>`; };
+  $('#dnsGo').onclick=async()=>{
+    if(busy) return; busy=true; reset(); const D=d(), i=+sel.value; let servers=0, ms=0, src='full';
+    $('#dnsGo').disabled=true;
+    await say('me','Your computer',`What is the IP address of <code>${esc(D.name)}</code>?`);
+    if(dnsCache.local.has(i)){ await say('local','Your cache',`I remember it: <code>${D.ip}</code>.`,'hit'); ms=1; src='local'; }
+    else {
+      await say('local','Your cache','Not here. Ask the ISP.'); ms+=1;
+      await say('isp','ISP resolver','Let me check my cache…'); ms+=15;
+      if(dnsCache.isp.has(i)){ await say('isp','ISP resolver',`Someone asked recently. It’s <code>${D.ip}</code>.`,'hit'); src='isp'; }
+      else {
+        await say('root','Root server',`I don’t know that domain, but the <code>.${D.tld}</code> TLD server is at <code>${D.tldIp}</code>.`); servers++; ms+=40;
+        await say('tld',`.${D.tld} TLD server`,`The name server for that domain is <code>${D.host}</code> at <code>${D.hostIp}</code>.`); servers++; ms+=40;
+        await say('host','Host name server',`<code>${esc(D.name)}</code> is at <code>${D.ip}</code>.`,'hit'); servers++; ms+=40;
+        await say('isp','ISP resolver',`Got it: <code>${D.ip}</code>. I’ll cache it for my other customers.`); dnsCache.isp.add(i);
+      }
+      dnsCache.local.add(i);
+      await say('me','Your computer',`Saved to my cache. Connecting to <code>${D.ip}</code>…`);
+    }
+    nodes.querySelectorAll('.dn').forEach(n=>n.classList.remove('on'));
+    paintCaches();
+    out.innerHTML=`<span class="chip">Name servers asked: ${servers}</span><span class="chip">About ${ms} ms</span><span class="chip ${src==='full'?'':'ok'}">${src==='local'?'Answered from your own cache':src==='isp'?'Answered from the ISP’s cache':'Full lookup through the name servers'}</span>`;
+    $('#dnsGo').disabled=false; busy=false;
+  };
+}
+
+/* ---------- tiny browser ---------- */
+const SITE='www.riverside.edu';
+const PAGES={
+  '/index.html':{code:200,type:'text/html; charset=UTF-8',body:'<h1>Riverside High</h1>\n<p>Welcome back, Hawks! Finals start Monday.</p>\n<img src="/images/hawk.png">',view:'<h1>Riverside High</h1><p>Welcome back, Hawks! Finals start Monday.</p><div class="mini-img" aria-label="hawk logo">🦅</div>'},
+  '/lunch.html':{code:200,type:'text/html; charset=UTF-8',body:'<h1>Lunch this week</h1>\n<ul><li>Mon: Tacos</li><li>Tue: Pasta</li><li>Wed: Pho</li></ul>',view:'<h1>Lunch this week</h1><ul><li>Mon: Tacos</li><li>Tue: Pasta</li><li>Wed: Pho</li></ul>'},
+  '/images/hawk.png':{code:200,type:'image/png',len:48213,body:'(48,213 bytes of image data)',view:'<div class="mini-img big" aria-label="hawk logo">🦅</div>'},
+  '/calender.html':{code:404,type:'text/html; charset=UTF-8',body:'<h1>404: Not found</h1>\n<p>No page here. Did you mean /calendar.html?</p>',view:'<h1>404: Not found</h1><p>No page here. Did you mean /calendar.html?</p>'},
+  '/old-news.html':{code:301,type:'text/html; charset=UTF-8',loc:'/news.html',body:'',view:''},
+  '/news.html':{code:200,type:'text/html; charset=UTF-8',body:'<h1>News</h1>\n<p>The robotics team won regionals!</p>',view:'<h1>News</h1><p>The robotics team won regionals!</p>'},
+  '/grades.php':{code:500,type:'text/html; charset=UTF-8',body:'<h1>500: Server error</h1>\n<p>Something broke on our end.</p>',view:'<h1>500: Server error</h1><p>Something broke on our end.</p>'}};
+const REASON={200:'OK',301:'Moved Permanently',404:'Not Found',500:'Internal Server Error'};
+const CHOICES=['/index.html','/lunch.html','/images/hawk.png','/calender.html','/old-news.html','/grades.php'];
+function initBrowser(){
+  const lab=$('#browserLab'); if(!CHOICES.includes(S.set.page)) S.set.page=CHOICES[0];
+  lab.innerHTML=`<div class="controls bar"><span class="lock">https://${SITE}</span><select id="brSel" aria-label="Page path">${CHOICES.map(p=>`<option${p===S.set.page?' selected':''}>${p}</option>`).join('')}</select><button class="btn" type="button" id="brGo">Go</button></div>
+    <ol class="br-steps" id="brSteps">${['DNS: look up the IP address','TCP: handshake with the server','TLS: set up encryption (https)','HTTP: send the request','HTTP: receive the response','Browser: display the page'].map(t=>`<li>${t}</li>`).join('')}</ol>
+    <div class="br-grid"><div><p class="tl">Request</p><pre class="msgbox" id="brReq">Press Go.</pre></div><div><p class="tl">Response</p><pre class="msgbox" id="brRes"></pre></div></div>
+    <div class="br-view" id="brView" aria-live="polite"><p class="muted">The page will appear here.</p></div>`;
+  const steps=[...lab.querySelectorAll('.br-steps li')]; let busy=false, visited=false;
+  $('#brSel').onchange=e=>{ S.set.page=e.target.value; save(); };
+  const enc=s=>new TextEncoder().encode(s).length;
+  const resp=(path)=>{ const p=PAGES[path]; const len=p.len||enc(p.body);
+    return `HTTP/1.1 ${p.code} ${REASON[p.code]}\n${p.loc?`Location: ${p.loc}\n`:''}Content-Type: ${p.type}\nContent-Length: ${len}\n\n${p.body}`; };
+  const light=async k=>{ steps.forEach((s,j)=>{ s.classList.toggle('on',j===k); if(j<k) s.classList.add('done'); }); await sleep(450); };
+  $('#brGo').onclick=async()=>{
+    if(busy) return; busy=true; $('#brGo').disabled=true; let path=S.set.page;
+    steps.forEach(s=>s.classList.remove('on','done')); $('#brReq').textContent=''; $('#brRes').textContent=''; $('#brView').innerHTML='<p class="muted">Loading…</p>';
+    steps[0].textContent=visited?'DNS: IP address found in cache':'DNS: look up the IP address';
+    for(let k=0;k<3;k++) await light(k);
+    for(let hop=0;hop<2;hop++){
+      $('#brReq').textContent=`GET ${path} HTTP/1.1\nHost: ${SITE}`; await light(3);
+      $('#brRes').textContent=resp(path); await light(4);
+      const p=PAGES[path];
+      if(p.code===301){ $('#brView').innerHTML=`<p class="muted">301: the page moved to ${esc(p.loc)}. The browser automatically requests the new path…</p>`; await sleep(900); path=p.loc; continue; }
+      break;
+    }
+    await light(5); steps[5].classList.add('done'); steps[5].classList.remove('on');
+    const p=PAGES[path]; $('#brView').innerHTML=`<p class="addr">https://${SITE}${esc(path)}</p>${p.view}`;
+    visited=true; busy=false; $('#brGo').disabled=false;
+  };
+}
+
+/* ---------- scalability simulator ---------- */
+const SCEN={normal:{label:'Normal day',peak:15000},launch:{label:'Big launch',peak:60000},viral:{label:'Goes viral',peak:120000}};
+const PER_SERVER=5000;
+function runScale(){
+  const sc=SCEN[S.set.scenario]||SCEN.normal, cap=S.set.servers*PER_SERVER, T=60, dem=[], wait=[];
+  let q=0, total=0, dropped=0, maxWait=0, over=false;
+  for(let t=0;t<=T;t++){
+    const d=sc.peak*(0.3+0.7*Math.exp(-Math.pow((t-30)/9,2))); dem.push(d); total+=d;
+    if(d>cap+1e-6) over=true;
+    q=Math.max(0,q+d-cap);
+    if(q>cap*8){ dropped+=q-cap*8; q=cap*8; }
+    const wt=q/cap; wait.push(wt); maxWait=Math.max(maxWait,wt);
+  }
+  return {sc,cap,dem,wait,maxWait,over,failPct:dropped/total*100};
+}
+function drawScale(){
+  const r=runScale(), c=$('#scaleCv'); const {x,w,h}=setup(c); const P=cssPal();
+  const L=46,R=24,T=14,B=30, top=Math.max(r.sc.peak,r.cap)*1.15, X=t=>L+t/60*(w-L-R), Y=v=>T+(1-v/top)*(h-T-B);
+  x.strokeStyle=P.rule; x.lineWidth=1; x.fillStyle=P.soft; x.font='12px "Atkinson Hyperlegible", system-ui, sans-serif'; x.textAlign='right';
+  for(let k=0;k<=4;k++){ const v=top*k/4; x.beginPath(); x.moveTo(L,Y(v)); x.lineTo(w-R,Y(v)); x.stroke(); x.fillText(v>=1000?Math.round(v/1000)+'k':Math.round(v),L-6,Y(v)+4); }
+  x.textAlign='center'; [0,15,30,45,60].forEach(t=>x.fillText(t+' s',X(t),h-10));
+  /* overload shading */
+  x.fillStyle=P.bad; x.globalAlpha=.18; x.beginPath(); let started=false;
+  r.dem.forEach((d,t)=>{ const v=Math.max(d,r.cap); if(!started){x.moveTo(X(t),Y(v)); started=true;} else x.lineTo(X(t),Y(v)); });
+  for(let t=60;t>=0;t--) x.lineTo(X(t),Y(Math.min(r.cap,top)));
+  x.closePath(); x.fill(); x.globalAlpha=1;
+  x.setLineDash([8,6]); x.strokeStyle=P.ok; x.lineWidth=2.5; x.beginPath(); x.moveTo(X(0),Y(r.cap)); x.lineTo(X(60),Y(r.cap)); x.stroke(); x.setLineDash([]);
+  x.strokeStyle=P.quant; x.lineWidth=3; x.beginPath(); r.dem.forEach((d,t)=>t?x.lineTo(X(t),Y(d)):x.moveTo(X(t),Y(d))); x.stroke();
+  x.textAlign='left'; x.fillStyle=P.ok; x.font='700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; x.fillText(`Capacity: ${fmt(r.cap)}/s`,L+6,Math.max(T+12,Y(r.cap)-6));
+  $('#scaleOut').innerHTML=`<span class="chip">Peak: ${fmt(r.sc.peak)} requests/s</span><span class="chip">Capacity: ${fmt(r.cap)} requests/s</span>`+
+    (!r.over?'<span class="chip ok">No waiting: every request answered right away</span>':
+     r.failPct>0.05?`<span class="chip bad">Outage: ${r.failPct.toFixed(1)}% of requests timed out</span><span class="chip bad">Longest wait: ${r.maxWait.toFixed(1)} s</span>`:
+     `<span class="chip bad">Slow: some users waited up to ${Math.max(0.1,r.maxWait).toFixed(1)} s</span>`);
+}
+function initScale(){
+  const lab=$('#scaleLab');
+  lab.innerHTML=`<canvas id="scaleCv" aria-label="Chart of requests per second over one minute compared with server capacity"></canvas>
+    <p class="legend"><span><span class="lg-sw lg-d"></span>Requests per second</span><span><span class="lg-sw lg-c"></span>Capacity</span><span><span class="lg-sw lg-o"></span>More requests than the servers can handle</span></p>
+    <div class="controls"><span class="seg" role="group" aria-label="Scenario">${Object.entries(SCEN).map(([k,v])=>`<button type="button" data-s="${k}">${v.label}</button>`).join('')}</span>
+      <label>Servers <input type="range" id="srv" min="1" max="30" step="1"><span class="val" id="srvV"></span></label></div>
+    <div class="readouts" id="scaleOut"></div>`;
+  const paint=()=>{ lab.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S.set.scenario)); $('#srv').value=S.set.servers; $('#srvV').textContent=S.set.servers; drawScale(); };
+  lab.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ S.set.scenario=b.dataset.s; save(); paint(); });
+  $('#srv').oninput=e=>{ S.set.servers=+e.target.value; save(); paint(); };
+  paint();
+}
+
+/* ---------- speed and the divide ---------- */
+const TASKS=[['Load a news web page',2.5],['Turn in a 50 MB video project',50],['1 hour of video class',1500],['Download a 6 GB textbook app bundle',6000]];
+const LINKS_SP=[['Phone, weak signal',2],['Rural DSL',10],['Cable',300],['Fiber',1000]];
+function dur(s){ if(s<1) return s.toFixed(1)+' s'; if(s<60) return Math.round(s)+' s'; if(s<3600) return Math.round(s/60)+' min'; const hh=Math.floor(s/3600), mm=Math.round(s%3600/60); return hh+' h'+(mm?` ${mm} min`:''); }
+function updSpeed(){
+  const [,mb]=TASKS[S.set.task]||TASKS[0], times=LINKS_SP.map(([n,m])=>mb*8/m), mx=Math.log10(Math.max(...times)+1);
+  $('#speedBars').innerHTML=LINKS_SP.map(([n,m],k)=>`<div class="sp-row"><span class="sp-l">${n}<i>${m>=1000?m/1000+' Gbps':m+' Mbps'}</i></span><div class="sp-track"><div class="sp-bar" style="width:${Math.max(2,Math.log10(times[k]+1)/mx*100)}%"></div></div><span class="sp-t">${dur(times[k])}</span></div>`).join('');
+  $('#speedLab').querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.t===S.set.task));
+}
+function initSpeed(){
+  $('#speedLab').innerHTML=`<div class="controls"><div class="pick" role="group" aria-label="Task">${TASKS.map(([t],k)=>`<button type="button" data-t="${k}">${t}</button>`).join('')}</div></div><div id="speedBars" class="sp"></div><p class="muted small sp-note">Bars use a log scale, so each step is about 10 times longer. Times assume the full speed the whole way; real connections are often slower.</p>`;
+  $('#speedLab').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ S.set.task=+b.dataset.t; save(); updSpeed(); });
+  updSpeed();
+}
+
+/* ---------- identity + progress ---------- */
+const nameEl=$('#name'), perEl=$('#period');
+nameEl.value=S.name; perEl.value=S.period;
+nameEl.oninput=()=>{S.name=nameEl.value;save();};
+perEl.oninput=()=>{S.period=perEl.value;save();};
+function secDone(i){ return ORDER.filter(id=>Q[id].sec===i).every(isDone); }
+function scoreInfo(){ const auto=ORDER.filter(id=>Q[id].auto); return {n:auto.filter(id=>(S.ans[id]||{}).correct).length,total:auto.length}; }
+function updateProgress(){
+  $('#who').textContent=S.name.trim()?`${S.name.trim()}${S.period.trim()?' · Period '+S.period.trim():''}`:'The Web and the digital divide';
+  document.querySelectorAll('.progress a[data-sec]').forEach(a=>a.classList.toggle('done',secDone(+a.dataset.sec)));
+  $('#checklist').innerHTML=SECTIONS.map((s,i)=>`<li class="${secDone(i)?'done':''}"><span class="mark">${secDone(i)?'✓':i+1}</span>${esc(s)}${secDone(i)?'':' <span class="muted small">(not finished)</span>'}</li>`).join('');
+  const sc=scoreInfo(); $('#scoreLine').textContent=`Auto-checked questions correct: ${sc.n} of ${sc.total}.`;
+}
+
+
+
+/* ---------- recap ---------- */
+const KEY_IDEAS=[
+  'The World Wide Web is a system of linked pages, programs and files reached through URLs. It runs on top of the Internet, the network of networks that carries the data.',
+  'A URL names a protocol, a domain and a path. DNS translates a domain name into an IP address by checking caches first, then asking a hierarchy of name servers: root, top-level domain, then the domain\u2019s own name server.',
+  'The Web uses HTTP. The browser sends a request (such as GET and a path); the server sends a response with a status code (200 OK, 404 not found), headers describing the content, and the content. HTTP runs on top of TCP and IP.',
+  'Internet protocols are layered: physical connections, then IP, then TCP or UDP, then application protocols like HTTP, DNS and TLS (which encrypts https pages). A page load uses at least one protocol from every layer.',
+  'A scalable system keeps working as its use grows. The Internet scales thanks to open protocols, a huge address space, dynamic routing, and DNS hierarchy and caching. When a website\u2019s demand exceeds capacity, requests wait or fail; load testing finds limits ahead of time.',
+  'The digital divide is unequal access to computing devices and the Internet, caused by socioeconomic, geographic and demographic factors, both between and within countries. It affects access and digital skills. Actions like funding infrastructure, low-cost plans, device programs and literacy classes reduce it; online-only services, uneven investment and shutdowns can make it worse.'
+];
+function qa(id){ return {type:'qa',p:promptText(id),a:answerText(id),r:resultText(id)}; }
+function buildBlocks(){
+  const B=[{type:'ideas'}];
+  SECTIONS.forEach((title,i)=>{ B.push({type:'h',t:`${i+1}. ${title}`}); ORDER.filter(id=>Q[id].sec===i).forEach(id=>B.push(qa(id))); });
+  return B;
+}
+function renderRecap(B){
+  const sc=scoreInfo(), d=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  let h=`<h4>The Web and the digital divide</h4><div>${esc(S.name.trim()||'(name missing)')}${S.period.trim()?' · Period '+esc(S.period.trim()):''} · ${d}</div><div class="cap">Auto-checked questions correct: ${sc.n} of ${sc.total}</div>`;
+  B.forEach(b=>{
+    if(b.type==='ideas') h+=`<h5>Key ideas</h5><ul>${KEY_IDEAS.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`;
+    else if(b.type==='h') h+=`<h5>${esc(b.t)}</h5>`;
+    else h+=`<div class="qa"><div class="p">${esc(b.p)}</div><div class="a">${esc(b.a)}</div>${b.r?`<div class="r">${esc(b.r)}</div>`:''}</div>`;
+  });
+  $('#recap').innerHTML=h;
+}
+
+const SUPS={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9'};
+const clean=s=>String(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+[...m].map(c=>SUPS[c]).join('')).replace(/↔/g,'<->').replace(/⅔/g,'2/3').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—−]/g,'-').replace(/×/g,'x').replace(/÷/g,'/').replace(/…/g,'...').replace(/→/g,'->').replace(/÷/g,'/').replace(/␣/g,'space').replace(/·/g,'-').replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g,'');
+function buildPDF(B){
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'pt',format:'letter'});
+  const W=612,H=792,M=54,CW=W-2*M; let y=M;
+  const need=hh=>{ if(y+hh>H-M){ doc.addPage(); y=M; } };
+  const txt=(s,{size=10.5,bold=false,color=[24,35,61],indent=0,gap=3}={})=>{
+    doc.setFont('helvetica',bold?'bold':'normal'); doc.setFontSize(size); doc.setTextColor(...color);
+    const lh=size*1.38;
+    clean(s).split('\n').forEach(par=>{ doc.splitTextToSize(par||' ',CW-indent).forEach(ln=>{ need(lh); doc.text(ln,M+indent,y+size); y+=lh; }); });
+    y+=gap;
+  };
+  const rule=()=>{ need(10); doc.setDrawColor(195,207,223); doc.setLineWidth(.8); doc.line(M,y+4,W-M,y+4); y+=12; };
+  const sc=scoreInfo(), d=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  txt('The Web and the digital divide',{size:20,bold:true,gap:2});
+  txt(`${S.name.trim()}${S.period.trim()?'   |   Period '+S.period.trim():''}   |   ${d}`,{size:11,gap:1});
+  txt(`Auto-checked questions correct: ${sc.n} of ${sc.total}`,{size:10,color:[74,88,120],gap:6});
+  B.forEach(b=>{
+    if(b.type==='ideas'){ rule(); txt('Key ideas',{size:13,bold:true,gap:4}); KEY_IDEAS.forEach(k=>txt('-  '+k,{indent:8,gap:4})); }
+    else if(b.type==='h'){ y+=6; rule(); txt(b.t,{size:13,bold:true,gap:4}); }
+    else if(b.type==='img'){ const iw=b.pw||170, ih=b.ph||170; need(ih+24); doc.addImage(b.src,b.src.startsWith('data:image/jpeg')?'JPEG':'PNG',M,y,iw,ih); y+=ih+4; txt(b.cap,{size:9,color:[74,88,120],gap:6}); }
+    else { txt(b.p,{bold:true,gap:1}); txt(b.a,{indent:12,gap:b.r?1:6}); if(b.r) txt(b.r,{indent:12,size:9,color:[74,88,120],gap:6}); }
+  });
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(120,130,150); doc.text(clean(`${S.name.trim()} - The Web and the digital divide - page ${i} of ${n}`),M,H-28); }
+  return doc;
+}
+const status=s=>{$('#status').textContent=s;};
+const dlCap=(window.claude&&typeof window.claude.use==='function')?window.claude.use('downloads').catch(()=>null):Promise.resolve(null);
+function needName(){ if(S.name.trim()) return false; status('Add your name at the top of the page first.'); nameEl.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'}); setTimeout(()=>nameEl.focus({preventScroll:true}),400); return true; }
+$('#dlPdf').onclick=async()=>{
+  if(needName()) return;
+  const B=buildBlocks(); renderRecap(B);
+  if(!window.jspdf){ status('The PDF tool didn’t load. Use “Print or save as PDF” instead.'); return; }
+  let doc; try{ doc=buildPDF(B); }catch(e){ status('Something went wrong building the PDF. Use “Print or save as PDF” instead.'); return; }
+  const fname=(S.name.trim().replace(/[^\w\- ]+/g,'').replace(/\s+/g,'_')||'student')+'_Web_and_Digital_Divide.pdf';
+  status('Preparing your PDF…');
+  const dl=await dlCap;
+  if(dl){
+    try{ await dl.save({filename:fname,data:doc.output('blob')}); status('Saved. Upload the PDF to your Canvas assignment.'); return; }
+    catch(e){ const c=e&&e.code; if(c==='declined'){status('Download canceled. Click Download PDF to try again.');return;} if(c==='rate_limited'){status('A save prompt is already open.');return;} }
+  }
+  try{ doc.save(fname); status('Your PDF should be in your downloads. If nothing appeared, use “Print or save as PDF.”'); }
+  catch(e){ status('Downloading isn’t available here. Use “Print or save as PDF” instead.'); }
+};
+$('#printPdf').onclick=async()=>{
+  if(needName()) return;
+  renderRecap(buildBlocks());
+  await Promise.all([...document.querySelectorAll('#recap img')].map(i=>i.decode?i.decode().catch(()=>{}):null));
+  try{ window.print(); status('In the print window, choose “Save as PDF” as the destination.'); }
+  catch(e){ status('Printing isn’t available here. Use Download PDF instead.'); }
+};
+let resetArmed=false;
+$('#reset').onclick=()=>{
+  if(!resetArmed){ resetArmed=true; $('#reset').textContent='Click again to erase everything'; setTimeout(()=>{resetArmed=false;$('#reset').textContent='Erase my answers and start over';},4000); return; }
+  try{localStorage.removeItem(STORE);}catch(e){} location.reload();
+};
+
+/* ---------- init ---------- */
+initURL(); initDNS(); initBrowser(); initScale(); initSpeed();
+updateProgress(); startHero();
+if('IntersectionObserver' in window){ new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)) renderRecap(buildBlocks()); },{rootMargin:'200px'}).observe($('#recap-section')); }
+else renderRecap(buildBlocks());
+const redrawAll=()=>{ drawScale(); if(!heroRun) drawHero(performance.now()); };
+let rt=null, lastW=innerWidth; window.addEventListener('resize',()=>{ if(innerWidth===lastW) return; lastW=innerWidth; clearTimeout(rt); rt=setTimeout(redrawAll,150); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redrawAll);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(redrawAll);
+})();
+</script>
+</body>
+</html>
